@@ -47,7 +47,7 @@ const lay = (e, f) => { shot(f).then((u) => { if (e.tagName === "IMG") e.src = u
 function photos() { const f = now, d = $("#zoom"); fill(d, el("button", { class: "shut", onclick: () => d.close() }, say("shut")), lay(el("img", { alt: `${title(f)}, ${about(f)}`, width: 540 * f.p, height: 720 }), f), el("p", {}, say("photo"))); d.showModal(); }
 const sheet = (what, ...kids) => { const d = $("#side"); d.dataset.what = what; fill(d, el("button", { class: "shut", onclick: () => d.close() }, say("shut")), ...kids); if (!d.open) d.showModal(); d.scrollTop = 0; };
 /* what stands in the room: lines of the stock list */
-const FURNITURE = ["F3-061", "F3-064", "F3-027", "F3-031", "F3-032", "F3-048", "F3-073", "F3-063", "F3-065", "L1358", "L1315"];
+const FURNITURE = ["F3-061", "F3-064", "F3-027", "F3-031", "F3-032", "F3-048", "F3-073", "L1358", "L1315"]; // the urn lamp F3-063 and the bowl F3-065 stand only in the Blender room (data/atelier/r_real)
 async function details() {
   const f = now, row = (k, v) => [el("dt", {}, say(k)), el("dd", {}, v)], things = el("ul", { class: "rows" });
   sheet("details", el("h2", {}, title(f)), el("p", { class: "honest" }, f.y === 2 ? say("folded") : say(PLACES[slot].note, f)), f.n?.map((n) => el("p", { class: "doubt" }, say("doubt_" + n))), f.p ? el("button", { class: "album", onclick: photos, "aria-label": say("photos") }, [...Array(f.p)].map((_, i) => lay(el("i", { style: `background-size:${f.p * 100}% 100%;background-position:${f.p > 1 ? i * 100 : 0}% 0` }), f))) : null,
