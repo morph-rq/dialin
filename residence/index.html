@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dialin, гостиная</title>
+<meta name="description" content="Гостиная Dialin: выберите вещь в комнате, рассмотрите её со всех сторон и отложите на 48 часов.">
+<meta name="theme-color" content="#f1ece2">
+<link rel="icon" href="../logo/mark-gold.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@200..600,0..100,0..100&display=swap" media="print" onload="this.media='all'">
+<link rel="modulepreload" href="pieces.js">
+<script type="importmap">{"imports":{"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js"}}</script>
+<script>
+if (!new URLSearchParams(location.search).has("flat") && !new URLSearchParams(location.search).has("room")) {
+  for (const href of ["engine.js", "shaders.js", "director.js", ...["module", "core"].map(n => "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three." + n + ".min.js")]) {
+    document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href, crossOrigin: "anonymous" }));
+  }
+  document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "w/scene.json", as: "fetch", crossOrigin: "anonymous" }));
+}
+</script>
+<link rel="stylesheet" href="residence.css">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="../demo/icon-180.png"><link rel="manifest" href="../demo/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin">
+<style>@view-transition{navigation:auto}</style>
+</head>
+<body data-scene="wait">
+<canvas id="view" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="logo" href="../index.html" aria-label="Dialin"><img src="../logo/wordmark.svg" alt="Dialin" width="541" height="175"></a>
+  <nav class="links" aria-label="Разделы">
+    <a href="./index.html" aria-current="page" data-ru="Гостиная" data-en="Living room">Гостиная</a>
+    <a href="../atelier/index.html" data-ru="Ателье" data-en="Atelier">Ателье</a>
+    <a href="../robes/index.html" data-ru="Халаты" data-en="Robes">Халаты</a>
+  </nav>
+  <button id="rooms" hidden style="display:none" aria-haspopup="dialog" data-ru="Комнаты" data-en="Rooms">Комнаты</button>
+  <div class="tools">
+    <span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span>
+    <button id="picks"><span data-ru="Подборка" data-en="Selection">Подборка</span> <b data-count></b></button>
+  </div>
+</header>
+
+<main>
+  <section class="intro" id="intro">
+    <h1 data-ru="Гостиная, в которой каждую вещь можно купить" data-en="A living room where every piece can be bought">Гостиная, в которой каждую вещь можно купить</h1>
+    <p data-ru="Мебель, ковры и картины из салона Dialin в Алматы. Нажмите на вещь, и комната уступит ей место." data-en="Furniture, carpets and paintings from the Dialin showroom in Almaty. Choose a piece and the room makes way for it.">Мебель, ковры и картины из салона Dialin в Алматы. Нажмите на вещь, и комната уступит ей место.</p>
+    <div class="arch" id="arch"><svg viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M.4 160V50a49.6 49.6 0 0 1 99.2 0V160"/></svg></div>
+    <p class="wait" id="wait" role="status"><span data-ru="Комната открывается" data-en="The room is opening">Комната открывается</span> <button id="early" data-ru="Показать вещи списком" data-en="Show the pieces as a list">Показать вещи списком</button></p>
+  </section>
+
+  <section class="room" id="room" aria-label="Гостиная">
+    <div class="window" id="window"></div>
+    <div class="marks" id="marks"></div>
+    <div class="bar" id="bar">
+      <div class="places" id="places" role="group"></div>
+      <p class="hint" id="hint" data-ru="Потяните, чтобы осмотреться. Нажмите на вещь." data-en="Drag to look around. Choose a piece.">Потяните, чтобы осмотреться. Нажмите на вещь.</p>
+      <div class="more">
+        <button id="ways" aria-haspopup="dialog"><span class="long" data-ru="Варианты перехода" data-en="Compare transitions">Варианты перехода</span><span class="short" data-ru="Переходы" data-en="Transitions">Переходы</span></button>
+        <button id="time" disabled aria-pressed="false" data-ru="Вечер" data-en="Evening">Вечер</button>
+        <button id="list" aria-haspopup="dialog" data-ru="Все вещи комнаты" data-en="All pieces">Все вещи комнаты</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="object" id="object" aria-label="Вещь" hidden></section>
+  <svg class="lines" id="lines" aria-hidden="true"></svg>
+</main>
+
+<dialog id="side" closedby="any"></dialog>
+<dialog id="zoom" closedby="any"></dialog>
+<noscript><p class="plain">Для трёхмерной комнаты нужен JavaScript. </p></noscript>
+<script src="../house/stock.js"></script>
+<script src="../house/r/views.js"></script>
+<script type="module" src="ui.js"></script>
+</body>
+</html>

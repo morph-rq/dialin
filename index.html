@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dialin, интерьерный салон в Алматы</title>
+<meta name="description" content="Три способа войти в салон Dialin: гостиная, в которой всё продаётся, ателье тканей Frette и показ халатов.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f1ece2">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta property="og:title" content="Dialin, интерьерный салон в Алматы"><meta property="og:description" content="Гостиная, ателье тканей и показ халатов. Демоверсия сайта."><meta property="og:type" content="website"><meta property="og:image" content="demo/card.jpg">
+<link rel="icon" href="logo/mark-gold.svg"><link rel="apple-touch-icon" href="demo/icon-180.png"><link rel="manifest" href="demo/app.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@200..600,0..100,0..100&display=swap" media="print" onload="this.media='all'">
+<style>
+@view-transition { navigation:auto }
+:root { --paper:#f1ece2; --ink:#25211b; --soft:#6a6255; --gold:#a87f3d; --deep:#7f5d27; --side:clamp(18px,3vw,48px); --ease:cubic-bezier(.2,.72,.16,1); --face:"Commissioner","Segoe UI",sans-serif }
+* { box-sizing:border-box }
+html { height:100% }
+body { margin:0; min-height:100%; height:100dvh; display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; background:var(--paper); color:var(--ink); font:400 16px/1.5 var(--face); -webkit-font-smoothing:antialiased; overscroll-behavior:none }
+button { font:inherit; color:inherit; background:none; border:0; padding:10px 0; cursor:pointer }
+a { color:inherit }
+:focus-visible { outline:2px solid var(--gold); outline-offset:4px }
+header { display:flex; align-items:center; gap:12px; padding:14px var(--side) 4px }
+header img { display:block; height:40px; width:auto; margin-right:auto }
+.langs button { padding:10px 0 10px 14px; color:var(--soft) }
+.langs [aria-pressed=true] { color:var(--ink); text-decoration:underline; text-underline-offset:.35em; text-decoration-color:var(--gold); text-decoration-thickness:1px }
+h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0 }
+main { min-height:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(14px,2.4vw,44px); padding:clamp(4px,1.5vh,18px) var(--side) 0; align-items:stretch }
+.door { min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; text-decoration:none; position:relative }
+.arch { position:relative; min-height:0; overflow:hidden; border-radius:999px 999px 0 0; background:#d9cfbf; clip-path:inset(100% 0 0 0 round 999px 999px 0 0); transition:clip-path 1.5s var(--ease); transition-delay:calc(var(--i)*.16s + .15s) }
+.on .arch { clip-path:inset(0 0 0 0 round 999px 999px 0 0) }
+.arch img,.arch video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:var(--at,50%) 50%; transition:scale 1.6s var(--ease); scale:1.06 }
+.arch video { opacity:0; transition:opacity .9s,scale 1.6s var(--ease) }
+.arch video.go { opacity:1 }
+.door:hover :is(img,video) { scale:1 }
+.arch::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1.5px var(--gold); opacity:.75; pointer-events:none }
+.word { padding:14px 2px 0; display:block }
+.word b { display:block; font-weight:250; font-size:clamp(25px,2.5vw,42px); line-height:1.08; letter-spacing:-.022em; font-variation-settings:"FLAR" 100,"VOLM" 60 }
+.word span { display:block; color:var(--soft); max-width:25em; padding-top:6px; text-wrap:pretty }
+.door:hover b { color:var(--deep) }
+footer { display:flex; flex-wrap:wrap; gap:2px 28px; padding:12px var(--side) max(14px,env(safe-area-inset-bottom)); color:var(--soft); font-size:14.5px }
+footer a { text-decoration-color:var(--gold); text-underline-offset:.3em }
+footer .end { margin-left:auto }
+/* the chosen door opens over the whole window */
+#open { position:fixed; z-index:9; overflow:hidden; pointer-events:none; background:#d9cfbf; transition:inset .78s var(--ease),border-radius .78s var(--ease) }
+#open :is(img,video) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+#open::after { content:""; position:absolute; inset:0; background:var(--paper); opacity:0; transition:opacity .4s .42s }
+#open.full { inset:0!important; border-radius:0!important }
+#open.full::after { opacity:var(--veil,.0) }
+@media (max-width:819px) {
+  header img { height:34px }
+  main { display:flex; gap:14px; overflow:auto hidden; scroll-snap-type:x mandatory; scrollbar-width:none; padding:6px 11vw 0; overscroll-behavior-x:contain }
+  main::-webkit-scrollbar { display:none }
+  .door { flex:0 0 78vw; scroll-snap-align:center }
+  .word { padding-top:12px; min-height:112px }
+  .word b { font-size:30px }
+  footer { font-size:13.5px; gap:0 18px; padding-top:4px }
+  footer .end { margin-left:0 }
+}
+@media (max-width:819px) and (max-height:640px) { .word { min-height:0 } .word span { display:none } }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:.01s!important; transition-delay:0s!important } }
+</style>
+</head>
+<body>
+<header><img src="logo/wordmark.svg" alt="Dialin" width="541" height="175"><span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span></header>
+<h1 data-ru="Dialin, интерьерный салон в Алматы" data-en="Dialin, interior showroom in Almaty"></h1>
+<main>
+  <a class="door" style="--i:0;--at:46%" href="residence/index.html"><span class="arch"><img src="demo/living.webp" alt="" fetchpriority="high"><video muted loop playsinline preload="none" src="demo/living.mp4"></video></span><span class="word"><b data-ru="Гостиная" data-en="The living room"></b><span data-ru="Нажмите на вещь, и комната уступит ей место. Мебель, ковры и картины с ценами." data-en="Choose a piece and the room makes way for it. Furniture, carpets and paintings with prices."></span></span></a>
+  <a class="door" style="--i:1" href="atelier/index.html"><span class="arch"><img src="demo/atelier.webp" alt=""><video muted loop playsinline preload="none" src="demo/atelier.mp4"></video></span><span class="word"><b data-ru="Ателье тканей" data-en="The fabric atelier"></b><span data-ru="Одно нажатие, и вся комната одета в ткань Frette. 656 тканей из салона." data-en="One tap and the whole room wears a Frette fabric. 656 fabrics from the showroom."></span></span></a>
+  <a class="door" style="--i:2" href="robes/index.html"><span class="arch"><img src="demo/robes.webp" alt=""><video muted loop playsinline preload="none" src="demo/robes.mp4"></video></span><span class="word"><b data-ru="Показ халатов" data-en="The robe show"></b><span data-ru="38 моделей Frette выходят одна за другой. Каждую можно повернуть." data-en="38 Frette models come out one after another. Every one can be turned."></span></span></a>
+</main>
+<footer><span data-ru="Алматы, ул. Айтеке би 56, угол Фурманова" data-en="Almaty, Aiteke Bi 56, corner of Furmanov"></span><a href="https://wa.me/77770998477" target="_blank" rel="noopener">+7 777 099 84 77</a><a href="https://www.instagram.com/dialininteriors/" target="_blank" rel="noopener">Instagram</a><span class="end" data-ru="Демоверсия: модели приблизительны, цены предварительные" data-en="Demo: models are approximate, prices provisional"></span></footer>
+<script>
+const $$ = (s) => [...document.querySelectorAll(s)], calm = matchMedia("(prefers-reduced-motion:reduce)").matches, store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
+let lang = new URLSearchParams(location.search).get("lang") || store.get("dialin-lang") || "ru"; const words = () => { document.documentElement.lang = lang; document.title = lang === "en" ? "Dialin, interior showroom in Almaty" : "Dialin, интерьерный салон в Алматы"; $$("[data-ru]").forEach((e) => (e.textContent = e.dataset[lang === "en" ? "en" : "ru"])); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); };
+$$("[data-lang]").forEach((b) => b.addEventListener("click", () => { lang = b.dataset.lang; store.set("dialin-lang", lang); words(); })); words();
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("on")));
+// the pictures come alive when they are in view, never on a saving connection
+const saving = navigator.connection?.saveData, eye = new IntersectionObserver((list) => list.forEach((e) => { const v = e.target; if (e.isIntersecting && !calm && !saving) v.play().then(() => v.classList.add("go"), () => {}); else v.pause(); }), { threshold: 0.35 }); addEventListener("load", () => setTimeout(() => $$("video").forEach((v) => { v.addEventListener("error", () => v.remove()); eye.observe(v); }), 500));
+// fetch what the next page needs while the visitor reads
+addEventListener("load", () => setTimeout(() => { if (saving) return; for (const href of ["residence/engine.js", "residence/shaders.js", "residence/director.js", "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js", "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js"]) document.head.append(Object.assign(document.createElement("link"), { rel: "prefetch", href, crossOrigin: "anonymous", as: "script" })); }, 1800));
+$$(".door").forEach((d) => d.addEventListener("click", (e) => { if (calm || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); const a = d.querySelector(".arch"), r = a.getBoundingClientRect(), o = document.createElement("div"); o.id = "open"; o.style.inset = `${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px`; o.style.borderRadius = `${r.width / 2}px ${r.width / 2}px 0 0`; const v = a.querySelector("video.go"), c = document.createElement("canvas"); if (v && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); const i = new Image(); i.src = c.toDataURL("image/jpeg", 0.9); o.append(i); } else o.append(a.querySelector("img").cloneNode()); document.body.append(o); o.offsetWidth; o.classList.add("full"); setTimeout(() => (location.href = d.href), 640); }));
+addEventListener("pageshow", (e) => { if (e.persisted) document.getElementById("open")?.remove(); });
+</script>
+</body>
+</html>

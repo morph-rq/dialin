@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dialin, халаты Frette</title>
+<meta name="description" content="Халаты и домашняя одежда Frette из салона Dialin в Алматы. Каждую вещь можно повернуть и рассмотреть спереди и со спины, выбрать размер и отложить на 48 часов.">
+<meta name="theme-color" content="#d9ccb8">
+<link rel="icon" href="../logo/mark-gold.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@200..600,0..100,0..100&display=swap" media="print" onload="this.media='all'">
+<script type="importmap">{"imports":{"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js"}}</script>
+<script>
+if (!new URLSearchParams(location.search).has("flat")) for (const href of ["stage.js", ...["module", "core"].map((n) => "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three." + n + ".min.js")]) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href, crossOrigin: "anonymous" }));
+</script>
+<link rel="stylesheet" href="robes.css">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="../demo/icon-180.png"><link rel="manifest" href="../demo/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin">
+<style>@view-transition{navigation:auto}</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../index.html" aria-label="Dialin"><img src="../logo/wordmark.svg" alt="Dialin" width="541" height="175"></a>
+  <nav class="links" id="links"></nav>
+  <div class="tools"><span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span><button id="picks"></button></div>
+</header>
+
+<main id="stage">
+  <canvas id="c" aria-hidden="true"></canvas>
+  <figure id="flat" hidden></figure>
+  <div id="title"><h1></h1><p id="lead"></p></div>
+  <p id="hint"></p>
+  <div id="turn"></div>
+  <i id="bar" aria-hidden="true"></i>
+</main>
+
+<section id="card"></section>
+
+<footer id="base">
+  <div id="kinds" role="group"></div>
+  <div id="play"></div>
+  <div id="strip" role="group" tabindex="-1"></div>
+</footer>
+<p id="said" role="status"></p>
+
+<dialog id="side" closedby="any"></dialog>
+<dialog id="zoom" closedby="any"></dialog>
+<noscript><p class="plain">Для показа нужен JavaScript. </p></noscript>
+<script type="module" src="page.js"></script>
+</body>
+</html>
