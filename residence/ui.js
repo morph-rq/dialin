@@ -41,9 +41,9 @@ async function start() {
   texts(); count(); listen();
   if (!living || ask.has("flat")) return plain();
   rehearse();
-  let Engine, Director; try { await window.arriving; [{ Engine, T }, { Director, WAYS, ramp }] = await Promise.all([import("./engine.js"), import("./director.js")]); engine = new Engine(canvas); } catch (e) { console.error(e); return plain(); }
+  let Engine, Director; try { await window.arriving; [{ Engine, T }, { Director, WAYS, ramp }] = await Promise.all([import("./engine.js"), import("./director.js")]); engine = new Engine(canvas); } catch (e) { console.error(e); if (window.again?.(e)) return; return plain(); }
   const arch = $("#arch"); let done = 0; engine.resize(innerWidth, innerHeight, 1); engine.onEvening = () => { $("#time").disabled = false; };
-  try { await engine.load((k) => { done = Math.max(done, k); arch.style.setProperty("--done", done.toFixed(3)); }); } catch (e) { console.error(e); return plain(); }
+  try { await engine.load((k) => { done = Math.max(done, k); arch.style.setProperty("--done", done.toFixed(3)); }); } catch (e) { console.error(e); if (window.again?.(e)) return; return plain(); }
   director = new Director(engine, { stations: STATIONS, door: { p: new T.Vector3(...DOOR.p), l: new T.Vector3(...DOOR.l), f: 0, sx: 0, sy: 0 }, kinds: PIECES, calm, on: heard });
   Object.assign(window, { engine, director }); if (ask.get("way") in WAYS) director.way = ask.get("way");
   director.ready(); measure(); aimDoor(); marksMade(); choose(); size(); warm(); requestAnimationFrame(loop);

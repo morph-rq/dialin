@@ -51,7 +51,7 @@ export function roomURL(key, lang, q = "") {
 // The other rooms have day and evening renders. Keep the whole composition
 // accessible by panning, even on a phone where a centre crop loses the edges.
 export async function mountStill(frame, img, marks) {
-  const fallback = living && (await (await fetch("w/still.json")).json()).wide;
+  const fallback = living && (0, {"file":"still-wide.webp","size":[1600,900],"marks":{"F3-006":[0.5715,0.5921],"F3-005":[0.219,0.6225],"F3-014":[0.3776,0.6942],"F3-010":[0.4618,0.4635],"F3-007":[0.5703,0.7883],"F3-002":[0.4535,0.6119],"L1295":[0.5198,0.7236],"L1332":[0.137,0.3561],"L1313":[0.5331,0.3901]}});
   let positions;
   function project() {
     const r = img.getBoundingClientRect(), clip = frame.getBoundingClientRect();
@@ -81,6 +81,7 @@ export async function mountStill(frame, img, marks) {
     project();
   }
   img.draggable = false;
+  if (fallback) { let n = 0; img.style.background = "url(data:image/webp;base64,UklGRjQCAABXRUJQVlA4ICgCAADwCwCdASpAACQAPrVMmUmnJKIhMBqsAOAWiWUAwcRW6XzYkrKeYlS1yJZle1YTgjKtbKmHCz1ryQm1wsyfCj35boGxGVU8LIWFTzeNKzvS8Tqd/tEDkpfWEZYNQd0okqnIYLIs/xHewAD9uA7OKCacKJmWZo7kJHPPODxZ7fnlDEbDvLvhpgv5HuK7FdELr2R4IKL+4ANh0PcOCNrvewkTmL9Z9yvNH8ckAlZ5mq+S+LIu4tshW6eMvy/vLduwGYjoEW0WH/D4SbzeLLdiivSWWUzzIVCXxRO9+ZFt81JRZ3Uv6Xni0kAiIOO+HalJI4U2CWBWZ1AVjqdVbTS+vbuvu5az9Onpq4/sPD4AO58iL1G/bFRD9S5Wlzuj06gPW77KAc3sjt1baEuJoFILGQ6oiDFS+NnpwyXx0TXTLbkxUl3OMRtQ2onNlUBp2U9ZDgrP9gfLBJ0m9dk1tk4BkX+2oHYw6g1ewWOuUTy/AepgZLvNhoY+VQZWcvh+qk634mEekV9eoLNYg5AZZat76qNLN7eP9Etb1/4vmsewJQYZl7PsRUdeucPLknJQmuPG9d4Rtt1FhAyCJmFhFZIPTAVMWvZjmZIxkENY5RoPiTXmdjz0vX7Z+eKvXI3r1oJFuztKW8orG4qu0d6D3n2Qvc7D/zODgvnbcGFN8M24X4YzdRD+RcPxMckt23jkNLeuczLs/DAIZPGZphCc4oR2MRjNu2MoCEmMAAA=) 50% / 100% 100%"; img.addEventListener("error", () => { if (n++ < 8) setTimeout(() => { img.src = "w/" + fallback.file + "?" + n; }, 700 * n); }); }
   frame.append(img);
   light(false);
   resize();

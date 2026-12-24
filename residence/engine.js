@@ -6,10 +6,11 @@ export { T };
 const V3 = T.Vector3, V4 = T.Vector4, { cos, sin, max, min, round, PI, hypot } = Math, rad = PI / 180;
 
 /* ---- files: small headers, deflated streams, differences instead of numbers (the other half is residence/web_pack.py) ---- */
+/** A file. When the line drops it is asked for again: one lost file must not cost the whole room. */
+export async function get(url, as) { for (let n = 0; ; n++) try { const r = await fetch(url); if (!r.ok) throw Object.assign(new Error(url + " " + r.status), { final: r.status < 500 && r.status !== 429 }); return await r[as](); } catch (e) { if (n > 3 || e.final) throw Object.assign(e, { lost: !e.final }); await new Promise((go) => { setTimeout(go, 500 * 2 ** n); addEventListener("online", go, { once: true }); }); } }
 const inflate = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
 export async function unpack(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
-  const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {};
+  const b = await get(url, "arrayBuffer"), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {};
   await Promise.all(Object.entries(head.streams).map(async ([k, s]) => { out[k] = decode(await inflate(new Uint8Array(b, 4 + n + s.at, s.len)), s, head); }));
   return { head, ...out };
 }
@@ -22,8 +23,7 @@ function decode(q, s, head) {
   return q;
 }
 export async function picture(url, { srgb = false, repeat = false, mips = true, max: aniso = 8 } = {}) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
-  const t = new T.Texture(await createImageBitmap(await r.blob(), { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+  const t = new T.Texture(await createImageBitmap(await get(url, "blob"), { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }));
   t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = repeat ? T.RepeatWrapping : T.ClampToEdgeWrapping;
   t.generateMipmaps = mips; t.minFilter = mips ? T.LinearMipmapLinearFilter : T.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
@@ -81,19 +81,20 @@ export class Engine {
   /* ---- loading ---- */
   async load(progress = () => {}) {
     const url = (n) => this.base + n, bodies = ["living-flat", "living-parts", "sides-flat", "sides-parts", "blockers"], done = { n: 0 };
-    const info = this.info = await (await fetch(url("scene.json"))).json(), U = this.U, lines = Object.keys(info.place), total = bodies.length + lines.length + 7;
+    const info = this.info = await get(url("scene.json"), "json"), U = this.U, lines = Object.keys(info.place), total = bodies.length + lines.length + 7;
     const step = (p) => p.then((x) => { progress(++done.n / total); return x; });
     U.uCode.value.set(info.light.k, info.light.scale); U.uCodeMap.value = info.light.flat; U.uMirLevels.value = info.rough;
     const lumOf = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; U.uRoomLum.value.set(lumOf(info.room_day[0]) * 0.8, lumOf(info.room_eve[0]) * 0.8);
     const mirror = async (k) => { const m = await unpack(url(`mirror-${k}.bin`)), s = m.head.streams, l0 = s.l0, t = new T.DataTexture(m.l0, l0.w, l0.h, T.RGBFormat, T.UnsignedInt101111Type); t.mipmaps = Object.keys(s).sort().map((k) => ({ data: m[k], width: s[k].w, height: s[k].h }));
       t.generateMipmaps = false; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t; };
     this.photos = {}; this.maps = {};
-    const grade = step(fetch(url("grade.bin")).then((r) => r.arrayBuffer())).then((b) => { const t = new T.Data3DTexture(new Uint8Array(b), 32, 32, 32); t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.P.final.uniforms.uGrade.value = t; this.gradeData = new Uint8Array(b); this.setPaper(); });
+    const grade = step(get(url("grade.bin"), "arrayBuffer")).then((b) => { const t = new T.Data3DTexture(new Uint8Array(b), 32, 32, 32); t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.P.final.uniforms.uGrade.value = t; this.gradeData = new Uint8Array(b); this.setPaper(); });
     // the maps of the day come with the room; tiles, pictures and the evening follow while people already look
     const lm = (n, k) => picture(url(`${n}-${k}.webp`), { max: 4 }).then((t) => { this.maps[`${n}-${k}`] = t; });
     const first = [grade, step(mirror("day")).then((t) => { U.uMirDay.value = t; }), step(mirror("studio")).then((t) => { U.uMirStudio.value = t; }), step(lm("living-flat", "day")), step(lm("sides-flat", "day")), step(lm("piece-L1295", "day")), step(picture(url("view-day.webp"))).then((t) => { U.uViewDay.value = t; })];
     const made = [...bodies.map((n) => step(unpack(url(n + ".bin"))).then((b) => this.addStatic(n, b))), ...lines.map((l) => step(unpack(url(`piece-${l}.bin`))).then((b) => this.addPiece(l, b)))];
-    await Promise.all(first); await Promise.all(made); this.bindMaps(); const t0 = performance.now(); await this.prepare(); this.compiled = performance.now() - t0; this.dirty = this.sunDirty = true;
+    const small = get(url("small.json"), "json").then((o) => Promise.all(Object.entries(o).map(async ([n, data]) => [n, await picture(data, { srgb: true, max: 4 })]))).then(Object.fromEntries).catch(() => ({})); // carpet and paintings, small: something true to look at until the photographs arrive
+    await Promise.all(first); await Promise.all(made); const soon = await small; for (const m of new Set(this.all().flatMap((o) => o.userData.mats || []))) if (soon[m.userData.photo]) m.uniforms.uPhoto.value = soon[m.userData.photo]; this.bindMaps(); const t0 = performance.now(); await this.prepare(); this.compiled = performance.now() - t0; this.dirty = this.sunDirty = true;
     this.later = this.loadRest(url, mirror, lm).catch((e) => console.warn("later files:", e));
     return this;
   }

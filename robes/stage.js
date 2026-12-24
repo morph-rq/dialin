@@ -3,6 +3,8 @@
 // swinging, lagging hems and flying sleeves are springs that answer to that movement.
 import * as T from "../demo/lib/three.module.min.js";
 import { LOOKS, TILE } from "./robes.js";
+/** A picture. When the line drops it is asked for again. */
+async function get(url) { for (let n = 0; ; n++) try { const r = await fetch(url); if (!r.ok) throw Object.assign(Error(url + " " + r.status), { final: r.status < 500 && r.status !== 429 }); return await r.blob(); } catch (e) { if (n > 3 || e.final) throw Object.assign(e, { lost: !e.final }); await new Promise((go) => setTimeout(go, 500 * 2 ** n)); } }
 const { sin, cos, exp, abs, min, max, PI, hypot, round, atan, sqrt } = Math, step = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const EYE = 0.96, FAR = 5.2, WALL = -9, RAIL = 2.36, NECK = 1.58, F = (n) => Number(n).toFixed(5);
 
@@ -140,7 +142,7 @@ export class Runway {
 
   /* ---- pictures ---- */
   async picture(url, mip = true) {
-    const b = await (await fetch(url).then((r) => { if (!r.ok) throw Error(url + " " + r.status); return r; })).blob(), im = await createImageBitmap(b, { premultiplyAlpha: "premultiply", colorSpaceConversion: "none" });
+    const b = await get(url), im = await createImageBitmap(b, { premultiplyAlpha: "premultiply", colorSpaceConversion: "none" });
     const t = new T.Texture(im); t.flipY = false; t.colorSpace = T.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = mip ? 4 : 1; t.needsUpdate = true; return t;
   }
   async load(progress) {

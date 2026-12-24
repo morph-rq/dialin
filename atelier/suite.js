@@ -1,5 +1,5 @@
 // The Atelier room: the living room's engine, with cloth that can be changed. Knows nothing of prices or buttons; room.js moves it.
-import { T, Engine, unpack, picture, flat } from "../residence/engine.js";
+import { T, Engine, get, unpack, picture, flat } from "../residence/engine.js";
 import * as S from "../residence/shaders.js";
 export { T };
 const V3 = T.Vector3, V4 = T.Vector4, { max, min, round, PI, hypot } = Math, rad = PI / 180, u = (value) => ({ value });
@@ -81,7 +81,7 @@ export class Suite extends Engine {
     for (const s of SLOTS) this.wears[s] = { uTileA: u(this.empty), uTileB: u(this.empty), uCaseA: u(this.empty), uCaseB: u(this.empty), uFabA: u(new V4(0.5, 0.5, 0.3, 0.8)), uFabB: u(new V4(0.5, 0.5, 0.3, 0.8)), uCutA: u(new V4()), uCutB: u(new V4()), uBackA: u(new V4()), uBackB: u(new V4()), uSpread: u(new V4(0, 0, 0, -1)), uGlint: u(new V3()), uLit: u(0) };
   }
   async load(progress = () => {}) {
-    const url = (n) => this.base + n, home = (n) => this.home + n, info = (this.info = await (await fetch(url("scene.json"))).json()), U = this.U; let done = 0; const bodies = ["room-flat", "room-parts", "props", ...SLOTS.map((s) => "wear-" + s)], total = bodies.length + 5, step = (p) => p.then((x) => { progress(++done / total); return x; });
+    const url = (n) => this.base + n, home = (n) => this.home + n, info = (this.info = await get(url("scene.json"), "json")), U = this.U; let done = 0; const bodies = ["room-flat", "room-parts", "props", ...SLOTS.map((s) => "wear-" + s)], total = bodies.length + 5, step = (p) => p.then((x) => { progress(++done / total); return x; });
     U.uCode.value.set(info.light.k, info.light.scale); U.uCodeMap.value = info.light.flat; U.uMirLevels.value = info.rough; const lumOf = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; U.uRoomLum.value.set(lumOf(info.room_day[0]) * 0.8, lumOf(info.room_eve[0]) * 0.8); U.uBoxAt.value.set(10.6, 3.3, 1.35);
     const mirror = async (k) => { const m = await unpack(url(`mirror-${k}.bin`)), s = m.head.streams, l0 = s.l0, t = new T.DataTexture(m.l0, l0.w, l0.h, T.RGBFormat, T.UnsignedInt101111Type); t.mipmaps = Object.keys(s).sort().map((k) => ({ data: m[k], width: s[k].w, height: s[k].h })); t.generateMipmaps = false; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t; };
     const lm = (k) => picture(url(`room-flat-${k}.webp`), { max: 4 }).then((t) => { this.maps[`room-flat-${k}`] = t; }); this.photos = {}; this.maps = {}; this.tiles = {};

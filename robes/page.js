@@ -115,7 +115,7 @@ async function begin() {
   if (!Q.has("flat")) try {
     const S = $("#stage"), { Runway } = await import("./stage.js"), w = new Runway($("#c"), tell, { calm, quality: Q.has("q") ? +Q.get("q") : null }), sized = () => w.resize(S.clientWidth, S.clientHeight); sized(); new ResizeObserver(() => { cancelAnimationFrame(sized.r); sized.r = requestAnimationFrame(() => { sized(); if (!broad.matches) { quiet = performance.now() + 200; strip.scrollLeft = n * pitch(); } }); }).observe(S);
     w.list = list.map((l) => l.id); w.aim = w.at = n; await w.load((k) => S.style.setProperty("--k", k)); way = window.runway = w; light(now); w.share.tone.value.copy(w.toneTo); if (!calm && !Q.has("still")) w.at = n - 1.6 < 0 ? n + 1.4 : n - 1.4; body.classList.add("ready"); kinds(); front(n); way.ready_ = true; run(); for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(t, () => { touched = true; }, { passive: true, capture: true }); if (!calm && !Q.has("still")) setTimeout(() => { if (!touched && !document.hidden && !$("dialog[open]")) start(); }, 3400); return;
-  } catch (e) { console.error(e); way = null; }
+  } catch (e) { console.error(e); if (window.again?.(e)) return; way = null; }
   body.classList.add("nogl"); photo(); kinds(); front(n);
 }
 function run() { if (Q.has("still")) { window.film = (sec = 0) => { for (let i = 0, k = round(sec * 60); i < k; i++) { perform(1 / 60); way.tick(1 / 60); } way.force = true; return way.tick(0); }; window.go = go; window.film(0); return; } let last = 0; const step = (t) => { const dt = min(0.05, last ? (t - last) / 1000 : 0.016); last = t; perform(dt); adapt(dt, way.tick(dt)); requestAnimationFrame(step); }; requestAnimationFrame(step); }

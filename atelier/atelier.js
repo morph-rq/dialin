@@ -128,7 +128,7 @@ async function start() {
   arrive(); texts(); listen(); if (!Q.has("flat")) try { await window.arriving; // a page that glides in from another one first arrives, then works
     const step = (n) => performance.mark("atelier " + n), S = $("#stage"), { Room } = await import("./room.js"); step("code"); const r = new Room($("#c"), FABRICS, PACK, (what, ...v) => tell[what]?.(...v), { quality: Q.has("q") ? +Q.get("q") : null, calm, still: Q.has("still") }); step("device"); const f = now.y === 2 ? by.get(START) : now, soon = r.cloth(f).catch(() => {}); await r.load((k) => S.style.setProperty("--k", k)); step("files"); room = window.atelier = r; const size = () => r.resize(S.clientWidth, S.clientHeight); if (slot !== "all") r.focus = slot; size(); new ResizeObserver(() => { cancelAnimationFrame(size.r); size.r = requestAnimationFrame(size); }).observe(S);
     look = outfit(f); await soon; await r.dress(look, { now: true }); await r.st.prepare(); step("shaders"); body.classList.add("ready"); places(); head(); picture(); run(); if (used || slot !== "all") $("#hint").classList.add("off"); return;
-  } catch (e) { console.error(e); room = null; }
+  } catch (e) { console.error(e); if (window.again?.(e)) return; room = null; }
   body.classList.add("nogl"); $("#hint").classList.add("off"); picture(); places();
 }
 function run() { let last = 0; const step = (t) => { const dt = min(0.05, last ? (t - last) / 1000 : 0.016); last = t; if (room) { const drawn = room.tick(dt); adapt(dt, drawn); requestAnimationFrame(step); } }; if (Q.has("still")) { window.film = (sec = 0) => { for (let i = 0, n = round(sec * 30); i < n; i++) room.tick(1 / 30); return room.tick(0); }; window.film(0); } else requestAnimationFrame(step); }

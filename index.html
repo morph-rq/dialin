@@ -66,7 +66,7 @@ footer .end { margin-left:auto }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:.01s!important; transition-delay:0s!important } }
 </style>
 </head>
-<body data-start="87">
+<body data-start="88">
 <header><img src="logo/wordmark.svg" alt="Dialin" width="541" height="175"><span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span></header>
 <h1 data-ru="Dialin, интерьерный салон в Алматы" data-en="Dialin, interior showroom in Almaty"></h1>
 <main>
@@ -90,7 +90,7 @@ import { keeper } from "./demo/keep.js";
 // the whole demo on this device, for showing it where there is no internet
 const b = document.getElementById("keep"), size = +document.body.dataset.start, en = () => document.documentElement.lang === "en"; let state = "", part = 0;
 const word = () => { b.textContent = { ask: en() ? `Keep it on this device, ${size} MB` : `Сохранить на устройстве, ${size} МБ`, busy: en() ? `Keeping it, ${part} %` : `Сохраняется, ${part} %`, done: en() ? "Kept: opens without internet" : "Сохранено: откроется без интернета", lost: en() ? "Part is missing, try again" : "Загрузилось не всё, повторить" }[state] || ""; b.disabled = state === "busy" || state === "done"; b.hidden = !state; };
-keeper.then((k) => { if (!k || !size) return; navigator.serviceWorker.addEventListener("message", ({ data: d }) => { if ("have" in d) state = d.have >= d.of ? "done" : "ask"; else if ("kept" in d) { part = Math.floor((d.kept / d.of) * 100); state = d.kept < d.of ? "busy" : d.lost ? "lost" : "done"; } word(); }); navigator.serviceWorker.startMessages(); k.postMessage({ ask: true }); b.addEventListener("click", () => { state = "busy"; part = 0; word(); navigator.storage?.persist?.().catch(() => {}); k.postMessage({ all: true }); }); });
+keeper.then((k) => { if (!k || !size) return; navigator.serviceWorker.addEventListener("message", ({ data: d }) => { if ("have" in d) state = d.have >= d.of ? "done" : "ask"; else if ("kept" in d) { part = Math.floor((d.kept / d.of) * 100); state = d.kept < d.of ? "busy" : d.lost ? "lost" : "done"; if (d.more) k.postMessage({ all: true }); } word(); }); navigator.serviceWorker.startMessages(); k.postMessage({ ask: true }); b.addEventListener("click", () => { state = "busy"; part = 0; word(); navigator.storage?.persist?.().catch(() => {}); k.postMessage({ all: true }); }); });
 new MutationObserver(word).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 </script>
 </body>

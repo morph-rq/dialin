@@ -12,7 +12,7 @@
 if (!new URLSearchParams(location.search).has("flat")) for (const href of ["room.js", "suite.js", "packs.js", "../residence/engine.js", "../residence/shaders.js", ...["module", "core"].map((n) => "../demo/lib/three." + n + ".min.js")]) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href, crossOrigin: "anonymous" }));
 </script>
 <link rel="stylesheet" href="atelier.css">
-<script>window.arriving="PageRevealEvent"in window?new Promise(k=>{setTimeout(k,1500);addEventListener("pagereveal",e=>{e.viewTransition?e.viewTransition.finished.then(k,k):k()},{once:true})}):0</script>
+<script>window.arriving="PageRevealEvent"in window?new Promise(k=>{setTimeout(k,1500);addEventListener("pagereveal",e=>{e.viewTransition?e.viewTransition.finished.then(k,k):k()},{once:true})}):0;window.again=e=>{if(!navigator.serviceWorker?.controller||!(e&&(e.lost||/import|module|fetch|load failed|network/i.test(e.message||""))))return false;try{const t=+sessionStorage.getItem("dialin-again")||0;if(Date.now()-t<6e4)return false;sessionStorage.setItem("dialin-again",Date.now())}catch{return false}location.reload();return true}</script>
 <link rel="preload" as="image" fetchpriority="high" href="poster-tall.webp" media="(max-width:819px)"><link rel="preload" as="image" fetchpriority="high" href="poster.webp" media="not all and (max-width:819px)">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="../demo/icon-180.png"><link rel="manifest" href="../demo/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin">
