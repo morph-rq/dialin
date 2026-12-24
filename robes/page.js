@@ -13,7 +13,7 @@ const L = {
   rooms: ["Гостиная", "Living room"], cloth: ["Ателье", "Atelier"], robes: ["Халаты", "Robes"], hint: ["Потяните халат, чтобы повернуть", "Drag the robe to turn it"], back: ["Повернуть спиной", "See the back"], front: ["Повернуть лицом", "See the front"],
   shawl: ["Халат с шалевым воротником", "Robe with a shawl collar"], kimono: ["Халат-кимоно", "Kimono robe"], polo: ["Пижама, рубашка-поло и шорты", "Pyjamas, polo shirt and shorts"], shirt: ["Пижама, рубашка и брюки", "Pyjamas, shirt and trousers"],
   all: ["Все", "All"], bath: ["Банные", "Bathrobes"], home: ["Домашние", "House robes"], men: ["Мужские", "Men’s"], pj: ["Пижамы", "Pyjamas"], size: ["Размер", "Size"], any: ["любой", "any"], which: ["Какие халаты показать", "Which robes to show"], strip: ["Все халаты", "All robes"],
-  of: [(a, b) => `${a} из ${b}`, (a, b) => `${a} of ${b}`], prev: ["Предыдущий", "Previous"], next: ["Следующий", "Next"], play: ["Смотреть показ", "Play the show"], pause: ["Остановить показ", "Stop the show"], list: ["Списком", "As a list"],
+  of: [(a, b) => `${a} из ${b}`, (a, b) => `${a} of ${b}`], prev: ["Предыдущий", "Previous"], next: ["Следующий", "Next"], play: ["Смотреть показ", "Play the show"], pause: ["Остановить показ", "Stop the show"], list: ["Списком", "As a list"], run: ["Показ", "Show"], halt: ["Стоп", "Stop"],
   ask: ["Цена по запросу", "Price on request"], stock: [(n) => `в списке салона ${n} шт.`, (n) => `${n} in the showroom list`], hold: ["Отложить на 48 часов", "Hold for 48 hours"], held: ["Отложено", "On hold"], hello: ["Здравствуйте! Интересуют вещи с сайта:", "Hello! I am interested in these pieces:"], details: ["Подробнее", "Details"], shut: ["Закрыть", "Close"], picks: ["Подборка", "Selection"],
   article: ["Артикул", "Article"], line: ["В списке", "In the list"], label: ["Цвет на этикетке", "Colour on the label"], colour: ["Цвет", "Colour"], fibre: ["Состав", "Material"], seen: ["по фотографии", "seen in the photograph"], onlabel: ["по этикетке", "from the label"], inlist: ["по списку", "from the list"], unlisted: ["в списке не указан", "not in the list"], sizes: ["Размеры", "Sizes"],
   honest: ["Халат в движении собран из двух фотографий самой вещи, спереди и со спины. Ткань, цвет и отделка с фотографий, объём и движение условные. Длина в списке не указана.", "The moving robe is made of two photographs of the piece itself, front and back. Cloth, colour and trimming are photographed, volume and movement are approximate. The list gives no length."],
@@ -36,7 +36,7 @@ const wa = (list) => "https://wa.me/77770998477?text=" + encodeURIComponent(say(
 
 /* ---- state ---- */
 const KINDS = { all: () => true, bath: (l) => l.bath, home: (l) => !l.bath && !l.pj, men: (l) => l.m, pj: (l) => l.pj }, SIZES = ["XS", "S", "M", "L", "XL"], fits = (l, z) => !z || l.sizes.some((s) => s.s === z || (s.s || "").split("/").includes(z));
-let way = null, kind = "all", size = "", list = LOOKS, n = 0, now = LOOKS[0], back = false, show = null, used = store.get("dialin-robes", false);
+let way = null, kind = "all", size = "", list = LOOKS, n = 0, now = LOOKS[0], back = false, show = null, touched = false, used = store.get("dialin-robes", false);
 
 /* ---- the robe in front ---- */
 function card() {
@@ -80,13 +80,13 @@ function kinds() {
 }
 
 /* ---- the show: every robe arrives, stands, turns once and goes on ---- */
-function start() { if (!way) return; show = { t: 0, turned: false }; if (n === list.length - 1) go(0); kinds(); front(n); seen(); }
-function stop() { if (!show) return; show = null; kinds(); front(n); }
+function start() { if (!way) return; show = { t: 0, turned: false }; if (n === list.length - 1) go(0); kinds(); front(n); }
+function stop() { touched = true; if (!show) return; show = null; kinds(); front(n); }
 function perform(dt) { if (!show) return; if (abs(way.at - way.aim) > 0.03) { show.t = 0; show.turned = false; return; } show.t += dt; if (!show.turned && show.t > 0.7) { show.turned = true; if (!calm) way.twirl(); } if (show.t > (calm ? 4 : 5.2)) { if (n >= list.length - 1) return stop(); show.t = 0; show.turned = false; go(n + 1); } }
 
 /* ---- words ---- */
 const seen = () => { if (used) return; used = true; store.set("dialin-robes", true); $("#hint").classList.add("off"); };
-function turnWord() { fill($("#turn"), way && el("button", { class: "text", onclick: () => { stop(); seen(); way.face(!back); } }, say(back ? "front" : "back"))); }
+function turnWord() { fill($("#turn"), way && el("button", { class: "text small", onclick: () => (show ? stop() : start()) }, say(show ? "halt" : "run")), way && el("button", { class: "text", onclick: () => { stop(); seen(); way.face(!back); } }, say(back ? "front" : "back"))); }
 function photo() { const e = $("#flat"), on = body.classList.contains("nogl"); e.hidden = !on; if (on && now) fill(e, [0, now.pj ? 1 : 1].map((i) => el("img", { src: `p/${now.id}-${i}.webp`, alt: `${now.t}, ${about(now)}` }))); }
 function texts() {
   document.documentElement.lang = lang; document.title = say("page"); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); fill($("#links"), el("a", { href: "../residence/index.html" }, say("rooms")), el("a", { href: "../atelier/index.html" }, say("cloth")), el("a", { href: location.pathname, "aria-current": "page" }, say("robes")));
@@ -114,7 +114,7 @@ async function begin() {
   const i = LOOKS.findIndex((l) => "#" + l.id === location.hash); now = LOOKS[max(0, i)]; texts(); listen(); if (used) $("#hint").classList.add("off");
   if (!Q.has("flat")) try {
     const S = $("#stage"), { Runway } = await import("./stage.js"), w = new Runway($("#c"), tell, { calm, quality: Q.has("q") ? +Q.get("q") : null }), sized = () => w.resize(S.clientWidth, S.clientHeight); sized(); new ResizeObserver(() => { cancelAnimationFrame(sized.r); sized.r = requestAnimationFrame(() => { sized(); if (!broad.matches) { quiet = performance.now() + 200; strip.scrollLeft = n * pitch(); } }); }).observe(S);
-    w.list = list.map((l) => l.id); w.aim = w.at = n; await w.load((k) => S.style.setProperty("--k", k)); way = window.runway = w; light(now); w.share.tone.value.copy(w.toneTo); if (!calm && !Q.has("still")) w.at = n - 1.6 < 0 ? n + 1.4 : n - 1.4; body.classList.add("ready"); kinds(); front(n); way.ready_ = true; run(); return;
+    w.list = list.map((l) => l.id); w.aim = w.at = n; await w.load((k) => S.style.setProperty("--k", k)); way = window.runway = w; light(now); w.share.tone.value.copy(w.toneTo); if (!calm && !Q.has("still")) w.at = n - 1.6 < 0 ? n + 1.4 : n - 1.4; body.classList.add("ready"); kinds(); front(n); way.ready_ = true; run(); for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(t, () => { touched = true; }, { passive: true, capture: true }); if (!calm && !Q.has("still")) setTimeout(() => { if (!touched && !document.hidden && !$("dialog[open]")) start(); }, 3400); return;
   } catch (e) { console.error(e); way = null; }
   body.classList.add("nogl"); photo(); kinds(); front(n);
 }

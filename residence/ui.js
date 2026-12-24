@@ -49,7 +49,7 @@ async function start() {
   director.ready(); measure(); aimDoor(); marksMade(); choose(); size(); warm(); requestAnimationFrame(loop);
   await new Promise((r) => setTimeout(r, 60)); window.ready = true; if (ask.has("still")) return; // tests turn the clock themselves
   let seen = null; try { seen = sessionStorage.getItem("dialin-in"); sessionStorage.setItem("dialin-in", "1"); } catch { /* storage may be closed to an embedded page */ } const at = wish || ask.get("piece") || location.hash.slice(1);
-  director.enter(!!seen || ask.has("quick")); if (PIECES[at]) { if (!wish) home(); director.t = 0.999; setTimeout(() => open(at), 60); }
+  director.enter(ask.has("quick")); if (PIECES[at]) { if (!wish) home(); director.t = 0.999; setTimeout(() => open(at), 60); }
 }
 function aimDoor() { // the arch of the page looks straight at the arch of the house
   const S = director.small, H = innerHeight, d = director.door; d.sx = (S.l + S.r) / innerWidth - 1; d.sy = 1 - (S.t + S.b) / H; // 2.95 m of the hall's wall fill the width of the page's arch
