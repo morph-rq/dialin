@@ -344,4 +344,6 @@ body[data-tab=parts] .top::before{opacity:.94}
 [hidden]{display:none!important}
 .arch::before{content:"";position:absolute;inset:0;border-radius:999px 999px 0 0;background:url(w/still-tall.webp) 50% 62%/cover;opacity:calc(.34 + .5*var(--done,0));filter:saturate(calc(.25 + .7*var(--done,0)));transition:opacity .9s,filter .9s;animation:arch-in 1.1s both}
 @keyframes arch-in{from{opacity:0}}
+.home{display:none}
+@media (max-width:819px){.top .home{display:block;padding:10px 0;margin-left:auto;margin-right:16px;text-underline-offset:.35em;text-decoration-thickness:1px;text-decoration-color:var(--gold)}}
 body:not([data-scene=wait]) .arch::before{opacity:0;animation:none;transition:opacity .35s}

@@ -134,13 +134,12 @@ dd { margin:0; overflow-wrap:anywhere }
 @media (max-width:1100px) and (min-width:820px) { .links { display:none } #card { width:300px } }
 @media (max-width:819px) {
   :root { --side:16px; --top:58px; --base:112px; --card:196px }
-  .links { display:none }
+  .links { position:absolute; left:var(--side); top:50px; gap:20px }
+  .links a { padding:8px 0 }
   .logo img { height:30px }
   .tools { margin-left:0 }
   #stage { bottom:calc(var(--base) + var(--card)) }
-  #title { top:calc(var(--top) - 2px); width:auto }
-  #title h1 { font-size:22px; font-weight:300; letter-spacing:-.01em }
-  #title p { display:none }
+  #title { display:none }
   #hint { left:var(--side); translate:none; bottom:10px; white-space:normal; max-width:9.5em; line-height:1.35 }
   #turn { bottom:4px; gap:20px }
   .small { display:block }
