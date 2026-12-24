@@ -88,8 +88,11 @@ function end() { run++; playing = false; at = null; ring.classList.remove("on", 
 
 /* ---- while the living room loads: how far it is, and a word when the connection is slow ---- */
 const wait_ = $("#wait"); if (living && wait_) {
-  const part = document.createElement("b"), slow = document.createElement("span"), from = performance.now(); part.setAttribute("aria-hidden", "true"); part.style.cssText = "font-weight:inherit;font-variant-numeric:tabular-nums"; slow.style.cssText = "flex-basis:100%;display:block"; $("span", wait_).after(part);
-  const look = () => { if (body.dataset.scene !== "wait") return; const k = Math.round((parseFloat($("#arch").style.getPropertyValue("--done")) || 0) * 100); part.textContent = k ? ` ${k}\u00a0%` : ""; if (performance.now() - from > 12000) { slow.textContent = document.documentElement.lang === "en" ? "The connection is slow. Next time the room opens at once." : "Связь медленная. В следующий раз комната откроется сразу."; if (!slow.isConnected && "serviceWorker" in navigator) wait_.append(slow); } setTimeout(look, 300); }; look();
+  const part = document.createElement("b"), slow = document.createElement("span"), from = performance.now(), first = $("span", wait_); let wide = 0; part.setAttribute("aria-hidden", "true"); wait_.style.position = "relative"; first.after(part);
+  slow.style.cssText = "position:absolute;left:0;right:0;bottom:calc(100% + 8px)"; // above the line, and the number stands in the place of the words: nothing moves when they appear
+  const look = () => { if (body.dataset.scene !== "wait") return; const en = document.documentElement.lang === "en", k = Math.round((parseFloat($("#arch").style.getPropertyValue("--done")) || 0) * 100);
+    if (k) { wide ||= first.offsetWidth; part.style.cssText = `display:inline-block;min-width:${wide}px;white-space:nowrap;font-weight:inherit;font-variant-numeric:tabular-nums`; part.textContent = `${en ? "Opening" : "Открывается"} ${k}\u00a0%`; first.style.display = "none"; }
+    if (performance.now() - from > 12000) { slow.textContent = en ? "The connection is slow. Next time the room opens at once." : "Связь медленная. В следующий раз комната откроется сразу."; if (!slow.isConnected && "serviceWorker" in navigator) wait_.append(slow); } setTimeout(look, 300); }; look();
 }
 
 /* ---- beginning and end ---- */
