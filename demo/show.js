@@ -54,7 +54,7 @@ const LIVING = [
   async () => { if (await tap('[data-tab="finish"]')) { await wait(300); await tap("#tab .parts button:nth-child(2)", 1500); } },
   async () => { await tap(".back"); await until(inRoom); await wait(500); },
   async () => { await tap("#places button:nth-child(2)"); await until(inRoom, 3500); await wait(700); },
-  async () => { if (await tap(evening(true))) await wait(2600); },
+  async () => { await until(() => !$("#time")?.disabled, 5000); if (await tap(evening(true))) await wait(2600); }, // on a slow line the evening arrives a little later
   async () => { await tap("#places button:nth-child(1)"); await until(inRoom, 3500); if (await tap(mark("F3-010"))) { await until(onPiece); await wait(2400); await tap(".back"); await until(inRoom); } },
   async () => { await tap(evening(false)); await wait(1500); },
 ];
