@@ -101,7 +101,7 @@ export class Room {
     if (abs(h.vy) + abs(h.vp) > 0.002) { h.yaw -= h.vy * dt * 0.55; h.pitch += h.vp * dt * 0.25; const f = exp(-dt * 5.5); h.vy *= f; h.vp *= f; this.hold(); moved = true; }
     for (let i = 0; i < 2; i++) { const d = this.leanGoal[i] - this.lean[i]; if (abs(d) > 0.002 && !this.calm) { this.lean[i] += d * (1 - exp(-dt * 3.2)); moved = true; } }
     for (const s of SLOTS) { const goal = this.over === s && !this.wave ? 1 : 0, d = goal - this.lit[s]; if (d) { this.lit[s] = abs(d) > 0.004 ? this.lit[s] + d * (1 - exp(-dt * 9)) : goal; this.st.wears[s].uLit.value = this.lit[s]; moved = true; } }
-    const e = this.eve.v[0], v = this.view(), L = this.light; return this.st.draw({ ...v, moved, time: this.time, day: 1 - e, eve: e / 1.75, sun: { az: L.az, el: L.el, k: 1, color: L.color.map((c) => (c * L.power * (1 - e)) / 11) }, gloss: 1, exposure: 1, glow: mix(0.03, 0.07, e), aperture: 0, page: 1 });
+    const e = this.eve.v[0], v = this.view(), L = this.light; return this.st.draw({ ...v, moved, time: this.time, day: 1.4 * (1 - e), eve: e / 1.75, sun: { az: L.az, el: L.el, k: 1, color: L.color.map((c) => (c * L.power * (1 - e)) / 11) }, gloss: 1, exposure: 1, glow: mix(0.03, 0.07, e), aperture: 0, page: 1 });
   }
 }
 export { SLOTS };

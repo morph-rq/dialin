@@ -10,10 +10,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta property="og:title" content="Dialin, интерьерный салон в Алматы"><meta property="og:description" content="Гостиная, ателье тканей и показ халатов. Демоверсия сайта."><meta property="og:type" content="website"><meta property="og:image" content="demo/card.jpg">
 <link rel="icon" href="logo/mark-gold.svg"><link rel="apple-touch-icon" href="demo/icon-180.png"><link rel="manifest" href="demo/app.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@200..600,0..100,0..100&display=swap" media="print" onload="this.media='all'">
+<link rel="preload" href="demo/lib/cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="demo/lib/fonts.css">
 <style>
 @view-transition { navigation:auto }
+@media (prefers-reduced-motion:reduce) { @view-transition { navigation:none } }
+::view-transition-group(arch) { animation-duration:.85s; animation-timing-function:cubic-bezier(.2,.72,.16,1) }
+::view-transition-old(arch),::view-transition-new(arch) { width:100%; height:100%; object-fit:cover; overflow:clip }
 :root { --paper:#f1ece2; --ink:#25211b; --soft:#6a6255; --gold:#a87f3d; --deep:#7f5d27; --side:clamp(18px,3vw,48px); --ease:cubic-bezier(.2,.72,.16,1); --face:"Commissioner","Segoe UI",sans-serif }
 * { box-sizing:border-box }
 html { height:100% }
@@ -42,6 +44,8 @@ main { min-height:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr))
 footer { display:flex; flex-wrap:wrap; gap:2px 28px; padding:12px var(--side) max(14px,env(safe-area-inset-bottom)); color:var(--soft); font-size:14.5px }
 footer a { text-decoration-color:var(--gold); text-underline-offset:.3em }
 footer .end { margin-left:auto }
+#keep { padding:0; font-size:inherit; color:inherit; text-decoration:underline; text-decoration-color:var(--gold); text-underline-offset:.3em; font-variant-numeric:tabular-nums }
+#keep[disabled] { text-decoration:none; cursor:default }
 /* the chosen door opens over the whole window */
 #open { position:fixed; z-index:9; overflow:hidden; pointer-events:none; background:#d9cfbf; transition:inset .78s var(--ease),border-radius .78s var(--ease) }
 #open :is(img,video) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
@@ -62,15 +66,15 @@ footer .end { margin-left:auto }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition-duration:.01s!important; transition-delay:0s!important } }
 </style>
 </head>
-<body>
+<body data-start="87">
 <header><img src="logo/wordmark.svg" alt="Dialin" width="541" height="175"><span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span></header>
 <h1 data-ru="Dialin, интерьерный салон в Алматы" data-en="Dialin, interior showroom in Almaty"></h1>
 <main>
-  <a class="door" style="--i:0;--at:46%" href="residence/index.html"><span class="arch"><img src="demo/living.webp" alt="" fetchpriority="high"><video muted loop playsinline preload="none" src="demo/living.mp4"></video></span><span class="word"><b data-ru="Гостиная" data-en="The living room"></b><span data-ru="Нажмите на вещь, и комната уступит ей место. Мебель, ковры и картины с ценами." data-en="Choose a piece and the room makes way for it. Furniture, carpets and paintings with prices."></span></span></a>
-  <a class="door" style="--i:1" href="atelier/index.html"><span class="arch"><img src="demo/atelier.webp" alt=""><video muted loop playsinline preload="none" src="demo/atelier.mp4"></video></span><span class="word"><b data-ru="Ателье тканей" data-en="The fabric atelier"></b><span data-ru="Одно нажатие, и вся комната одета в ткань Frette. 656 тканей из салона." data-en="One tap and the whole room wears a Frette fabric. 656 fabrics from the showroom."></span></span></a>
-  <a class="door" style="--i:2" href="robes/index.html"><span class="arch"><img src="demo/robes.webp" alt=""><video muted loop playsinline preload="none" src="demo/robes.mp4"></video></span><span class="word"><b data-ru="Показ халатов" data-en="The robe show"></b><span data-ru="38 моделей Frette выходят одна за другой. Каждую можно повернуть." data-en="38 Frette models come out one after another. Every one can be turned."></span></span></a>
+  <a class="door" style="--i:0;--at:46%" data-set="residence" href="residence/index.html"><span class="arch"><img src="demo/living.webp" alt="" fetchpriority="high"><video muted loop playsinline preload="none" src="demo/living.mp4"></video></span><span class="word"><b data-ru="Гостиная" data-en="The living room"></b><span data-ru="Нажмите на вещь, и комната уступит ей место. Мебель, ковры и картины с ценами." data-en="Choose a piece and the room makes way for it. Furniture, carpets and paintings with prices."></span></span></a>
+  <a class="door" style="--i:1" data-set="atelier" href="atelier/index.html"><span class="arch"><img src="demo/atelier.webp" alt=""><video muted loop playsinline preload="none" src="demo/atelier.mp4"></video></span><span class="word"><b data-ru="Ателье тканей" data-en="The fabric atelier"></b><span data-ru="Одно нажатие, и вся комната одета в ткань Frette. 656 тканей из салона." data-en="One tap and the whole room wears a Frette fabric. 656 fabrics from the showroom."></span></span></a>
+  <a class="door" style="--i:2" data-set="robes" href="robes/index.html"><span class="arch"><img src="demo/robes.webp" alt=""><video muted loop playsinline preload="none" src="demo/robes.mp4"></video></span><span class="word"><b data-ru="Показ халатов" data-en="The robe show"></b><span data-ru="38 моделей Frette выходят одна за другой. Каждую можно повернуть." data-en="38 Frette models come out one after another. Every one can be turned."></span></span></a>
 </main>
-<footer><span data-ru="Алматы, ул. Айтеке би 56, угол Фурманова" data-en="Almaty, Aiteke Bi 56, corner of Furmanov"></span><a href="https://wa.me/77770998477" target="_blank" rel="noopener">+7 777 099 84 77</a><a href="https://www.instagram.com/dialininteriors/" target="_blank" rel="noopener">Instagram</a><span class="end" data-ru="Демоверсия: модели приблизительны, цены предварительные" data-en="Demo: models are approximate, prices provisional"></span></footer>
+<footer><span data-ru="Алматы, ул. Айтеке би 56, угол Фурманова" data-en="Almaty, Aiteke Bi 56, corner of Furmanov"></span><a href="https://wa.me/77770998477" target="_blank" rel="noopener">+7 777 099 84 77</a><a href="https://www.instagram.com/dialininteriors/" target="_blank" rel="noopener">Instagram</a><button id="keep" hidden></button><span class="end" data-ru="Демоверсия: модели приблизительны, цены предварительные" data-en="Demo: models are approximate, prices provisional"></span></footer>
 <script>
 const $$ = (s) => [...document.querySelectorAll(s)], calm = matchMedia("(prefers-reduced-motion:reduce)").matches, store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 let lang = new URLSearchParams(location.search).get("lang") || store.get("dialin-lang") || "ru"; const words = () => { document.documentElement.lang = lang; document.title = lang === "en" ? "Dialin, interior showroom in Almaty" : "Dialin, интерьерный салон в Алматы"; $$("[data-ru]").forEach((e) => (e.textContent = e.dataset[lang === "en" ? "en" : "ru"])); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); };
@@ -78,10 +82,16 @@ $$("[data-lang]").forEach((b) => b.addEventListener("click", () => { lang = b.da
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("on")));
 // the pictures come alive when they are in view, never on a saving connection
 const saving = navigator.connection?.saveData, eye = new IntersectionObserver((list) => list.forEach((e) => { const v = e.target; if (e.isIntersecting && !calm && !saving) v.play().then(() => v.classList.add("go"), () => {}); else v.pause(); }), { threshold: 0.35 }); addEventListener("load", () => setTimeout(() => $$("video").forEach((v) => { v.addEventListener("error", () => v.remove()); eye.observe(v); }), 500));
-// fetch what the next page needs while the visitor reads
-addEventListener("load", () => setTimeout(() => { if (saving) return; for (const href of ["residence/engine.js", "residence/shaders.js", "residence/director.js", "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js", "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js"]) document.head.append(Object.assign(document.createElement("link"), { rel: "prefetch", href, crossOrigin: "anonymous", as: "script" })); }, 1800));
-$$(".door").forEach((d) => d.addEventListener("click", (e) => { if (calm || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); const a = d.querySelector(".arch"), r = a.getBoundingClientRect(), o = document.createElement("div"); o.id = "open"; o.style.inset = `${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px`; o.style.borderRadius = `${r.width / 2}px ${r.width / 2}px 0 0`; const v = a.querySelector("video.go"), c = document.createElement("canvas"); if (v && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); const i = new Image(); i.src = c.toDataURL("image/jpeg", 0.9); o.append(i); } else o.append(a.querySelector("img").cloneNode()); document.body.append(o); o.offsetWidth; o.classList.add("full"); setTimeout(() => (location.href = d.href), 640); }));
-addEventListener("pageshow", (e) => { if (e.persisted) document.getElementById("open")?.remove(); });
+$$(".door").forEach((d) => d.addEventListener("click", (e) => { if (calm || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; const a = d.querySelector(".arch"); if ("PageRevealEvent" in window) { a.style.viewTransitionName = "arch"; return; } /* the browser carries the arch over into the next page by itself; for older ones the door opens over the window */ e.preventDefault(); const r = a.getBoundingClientRect(), o = document.createElement("div"); o.id = "open"; o.style.inset = `${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px`; o.style.borderRadius = `${r.width / 2}px ${r.width / 2}px 0 0`; const v = a.querySelector("video.go"), c = document.createElement("canvas"); if (v && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); const i = new Image(); i.src = c.toDataURL("image/jpeg", 0.9); o.append(i); } else o.append(a.querySelector("img").cloneNode()); document.body.append(o); o.offsetWidth; o.classList.add("full"); setTimeout(() => (location.href = d.href), 640); }));
+addEventListener("pageshow", (e) => { if (e.persisted) { document.getElementById("open")?.remove(); $$(".arch").forEach((a) => (a.style.viewTransitionName = "")); } });
+</script>
+<script type="module">
+import { keeper } from "./demo/keep.js";
+// the whole demo on this device, for showing it where there is no internet
+const b = document.getElementById("keep"), size = +document.body.dataset.start, en = () => document.documentElement.lang === "en"; let state = "", part = 0;
+const word = () => { b.textContent = { ask: en() ? `Keep it on this device, ${size} MB` : `Сохранить на устройстве, ${size} МБ`, busy: en() ? `Keeping it, ${part} %` : `Сохраняется, ${part} %`, done: en() ? "Kept: opens without internet" : "Сохранено: откроется без интернета", lost: en() ? "Part is missing, try again" : "Загрузилось не всё, повторить" }[state] || ""; b.disabled = state === "busy" || state === "done"; b.hidden = !state; };
+keeper.then((k) => { if (!k || !size) return; navigator.serviceWorker.addEventListener("message", ({ data: d }) => { if ("have" in d) state = d.have >= d.of ? "done" : "ask"; else if ("kept" in d) { part = Math.floor((d.kept / d.of) * 100); state = d.kept < d.of ? "busy" : d.lost ? "lost" : "done"; } word(); }); navigator.serviceWorker.startMessages(); k.postMessage({ ask: true }); b.addEventListener("click", () => { state = "busy"; part = 0; word(); navigator.storage?.persist?.().catch(() => {}); k.postMessage({ all: true }); }); });
+new MutationObserver(word).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 </script>
 </body>
 </html>

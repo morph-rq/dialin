@@ -125,8 +125,9 @@ float wave(vec3 p, out float rim) {
   }
   return real;
 }
+uniform vec4 uCut, uBound; uniform float uNear;
 float remains(vec3 p, vec3 eye, out float rim) {
-  rim = 0.; vPen = 1.; if (uHold >= 1.) return 1.;
+  rim = 0.; vPen = 1.; if (uHold >= 1.) return 1.; if (dot(uCut.xyz, p) + uCut.w > 0. || distance(p, eye) < uNear || p.x < uBound.x || p.x > uBound.y || p.y < uBound.z || p.y > uBound.w) discard; // what the camera passes through on its way, and the wall it has stepped behind
   float real = wave(p, rim);
   if (uHold > 0.) { float n = noise(p * 9.) * .62 + noise(p * 31.) * .38, h = smoothstep(n - .1, n + .1, uHold * 1.2 - .1); rim = max(rim * (1. - h), exp(-pow((h - .5) / .16, 2.)) * .6); real = max(real, h); }
   if (uHero.w > 0. && real < .999) {
@@ -369,6 +370,8 @@ export const backVertex = HEAD + `in vec3 position; uniform mat4 uUnproject; out
 export const backFragment = HEAD + COMMON + WAVE + /* glsl */ `
 uniform vec3 cameraPosition; uniform sampler2D uViewDay, uViewEve; uniform float uDay, uEve, uIvory, uFlip; uniform vec3 uBoxLo, uBoxHi, uBoxAt, uGold; uniform float uDim, uRim;
 in vec3 vD; out vec4 oColor;
+float speck_(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 57.); }
+float soft_(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(speck_(i), speck_(i + vec2(1., 0.)), f.x), mix(speck_(i + vec2(0., 1.)), speck_(i + vec2(1.)), f.x), f.y); }
 bool window_(vec3 rd, out vec3 p) { // does this ray leave the house through a window (or the front door)?
   bool street = rd.y < 0.; float t = ((street ? 0. : 7.) - cameraPosition.y) / (abs(rd.y) < 1e-4 ? 1e-4 : rd.y); p = cameraPosition + rd * t; float d;
   if (street) d = min(min(abs(p.x - 7.9), abs(p.x - 10.9)), min(min(abs(p.x - 13.9), abs(p.x - 17.7)), min(abs(p.x - 21.5), abs(p.x - 3.) - .28))) - .75;
@@ -379,7 +382,7 @@ void main() {
   vec3 rd = normalize(vD - cameraPosition), c = vec3(0.);
   float iv = uIvory;
   if (iv < 1.) { // it melts together with the walls it is seen between
-    vec3 p; bool open = window_(rd, p); if (!open) { vec3 a = (uBoxHi - cameraPosition) / rd, b = (uBoxLo - cameraPosition) / rd, m = max(a, b); p = cameraPosition + rd * max(min(min(m.x, m.y), m.z), .1); }
+    vec3 p; bool open = window_(rd, p); if (!open && uBound.x > -9e2) iv = 1.; /* seen from above, past the walls: the page */ if (!open) { vec3 a = (uBoxHi - cameraPosition) / rd, b = (uBoxLo - cameraPosition) / rd, m = max(a, b); p = cameraPosition + rd * max(min(min(m.x, m.y), m.z), .1); }
     float rim, real = wave(p, rim); iv = max(iv, 1. - real);
   if (iv < 1. && !open) { // a hairline between two pieces of wall: the wall's own colour, from the panorama of the room
     vec2 u = pano(normalize(p - uBoxAt));
@@ -389,8 +392,10 @@ void main() {
       float t = (-26. - cameraPosition.y) / rd.y; vec3 p = cameraPosition + rd * t; vec2 u = vec2(.5 - (p.x - 10.9) / 52., (p.z + 7.5) / 26.);
       u = clamp(u, 0.002, .998); c = textureLod(uViewDay, u, 1.5).rgb * 2.1 * uDay + textureLod(uViewEve, u, 1.5).rgb * .55 * uEve;
     } else { // the garden side: bright and soft, paler towards the sky
-      float h = cameraPosition.z + rd.z / max(rd.y, .02) * (7.62 - cameraPosition.y) ; float k = smoothstep(.2, 3.4, h);
-      c = mix(vec3(.74, .76, .62), vec3(1., .985, .95), k) * 1.7 * uDay + vec3(.05, .10, .24) * .55 * uEve;
+      vec2 q = cameraPosition.xz + rd.xz / max(rd.y, .02) * (27. - cameraPosition.y); // trees twenty metres away, out of focus
+      float m = soft_(q * .21 + 3.), n = soft_(q * .62 + 11.), o = soft_(q * 1.5), crown = smoothstep(.42, .66, m * .5 + n * .32 + o * .18 + (6.4 - q.y) * .045), lawn = smoothstep(1.4, .2, q.y);
+      vec3 leaf = mix(vec3(.22, .27, .12), vec3(.86, .88, .50), smoothstep(.28, .78, n * .5 + o * .5));
+      c = mix(vec3(1., .985, .95) * 1.55, mix(leaf, vec3(.72, .76, .42), lawn) * .92, max(crown, lawn) * .86) * uDay + mix(vec3(.05, .10, .24), vec3(.012, .022, .03), max(crown, lawn) * .8) * .55 * uEve;
     }
   }
     c = c * uDim + uGold * rim * uRim;

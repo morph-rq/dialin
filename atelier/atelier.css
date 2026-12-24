@@ -170,7 +170,7 @@ dd { margin:0; overflow-wrap:anywhere }
   .logo img { height:25px }
   .tools { width:auto; gap:14px; margin-left:auto }
   .langs button { padding:12px 10px 12px 0 }
-  #stage { inset:0 0 auto; height:calc(var(--room) + 16px) }
+  #stage { inset:0 0 auto; height:calc(var(--room) + 16px); background-image:url(poster-tall.webp) }
   #stage::after { height:110px }
   #floor { left:0; right:0; bottom:20px }
   #places { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:0 100px 0 var(--side); gap:18px; pointer-events:auto; mask:linear-gradient(90deg,#000 calc(100% - 124px),#0000 calc(100% - 86px)) }

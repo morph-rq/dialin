@@ -6,8 +6,7 @@
 <title>Dialin, подборка</title>
 <meta name="robots" content="noindex"><meta name="theme-color" content="#f1ece2">
 <link rel="icon" href="logo/mark-gold.svg"><link rel="apple-touch-icon" href="demo/icon-180.png"><link rel="manifest" href="demo/app.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@200..600,0..100,0..100&display=swap" media="print" onload="this.media='all'">
+<link rel="preload" href="demo/lib/cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="demo/lib/fonts.css">
 <style>
 :root { --paper:#f1ece2; --ink:#25211b; --soft:#6a6255; --gold:#a87f3d; --deep:#7f5d27; --line:#d8cebb; --face:"Commissioner","Segoe UI",sans-serif }
 * { box-sizing:border-box }
@@ -42,5 +41,6 @@ function draw() {
 }
 $("#lang").addEventListener("click", () => { lang = lang === "en" ? "ru" : "en"; set("dialin-lang", lang); draw(); }); draw();
 </script>
+<script type="module" src="demo/keep.js"></script>
 </body>
 </html>

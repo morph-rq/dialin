@@ -7,22 +7,22 @@
 <meta name="description" content="Гостиная Dialin: выберите вещь в комнате, рассмотрите её со всех сторон и отложите на 48 часов.">
 <meta name="theme-color" content="#f1ece2">
 <link rel="icon" href="../logo/mark-gold.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@200..600,0..100,0..100&display=swap" media="print" onload="this.media='all'">
+<link rel="preload" href="../demo/lib/cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="../demo/lib/fonts.css">
 <link rel="modulepreload" href="pieces.js">
-<script type="importmap">{"imports":{"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js"}}</script>
 <script>
 if (!new URLSearchParams(location.search).has("flat") && !new URLSearchParams(location.search).has("room")) {
-  for (const href of ["engine.js", "shaders.js", "director.js", ...["module", "core"].map(n => "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three." + n + ".min.js")]) {
+  for (const href of ["engine.js", "shaders.js", "director.js", ...["module", "core"].map(n => "../demo/lib/three." + n + ".min.js")]) {
     document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href, crossOrigin: "anonymous" }));
   }
   document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "w/scene.json", as: "fetch", crossOrigin: "anonymous" }));
 }
 </script>
 <link rel="stylesheet" href="residence.css">
+<script>window.arriving="PageRevealEvent"in window?new Promise(k=>{setTimeout(k,1500);addEventListener("pagereveal",e=>{e.viewTransition?e.viewTransition.finished.then(k,k):k()},{once:true})}):0</script>
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="../demo/icon-180.png"><link rel="manifest" href="../demo/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin">
-<style>@view-transition{navigation:auto}</style>
+<link rel="expect" href="#arch" blocking="render">
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}::view-transition-group(arch){animation-duration:.85s;animation-timing-function:cubic-bezier(.2,.72,.16,1)}::view-transition-old(arch),::view-transition-new(arch){width:100%;height:100%;object-fit:cover;overflow:clip}#arch{view-transition-name:arch}</style>
 </head>
 <body data-scene="wait">
 <canvas id="view" aria-hidden="true"></canvas>
@@ -74,5 +74,7 @@ if (!new URLSearchParams(location.search).has("flat") && !new URLSearchParams(lo
 <script src="../house/stock.js"></script>
 <script src="../house/r/views.js"></script>
 <script type="module" src="ui.js"></script>
+<script type="module" src="../demo/show.js"></script>
+<script type="module" src="../demo/keep.js"></script>
 </body>
 </html>

@@ -63,7 +63,14 @@ const SHINE = /* glsl */ `
 export const clothFragment = S.fragment.replace("void main() {", HEAD + "void main() {").replace("  float nv = clamp(dot(N, V), 1e-3, 1.);", BODY + "  float nv = clamp(dot(N, V), 1e-3, 1.);").replace("#ifdef PIECE\n  // light in the studio", SHINE + "#ifdef PIECE\n  // light in the studio");
 if (clothFragment.length < S.fragment.length + HEAD.length + BODY.length + SHINE.length) throw new Error("the living room's shader has changed: cloth finds no place in it");
 const GARDEN = `precision highp float; uniform vec3 cameraPosition; uniform float uDay, uEve, uFlip; in vec3 vD; out vec4 o;
-void main() { vec3 d = normalize(vD - cameraPosition); float k = smoothstep(-.25, .35, d.z); o = vec4(mix(vec3(.74, .77, .66), vec3(1., .99, .97), k) * 1.7 * uDay + vec3(.05, .10, .24) * .55 * uEve, uFlip > .5 ? 1. : 60.); }`;
+float speck(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 57.); }
+float soft(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(speck(i), speck(i + vec2(1., 0.)), f.x), mix(speck(i + vec2(0., 1.)), speck(i + vec2(1.)), f.x), f.y); }
+void main() { // trees some twenty metres away, out of focus, the sky above them and the light on their leaves
+  vec3 d = normalize(vD - cameraPosition); vec2 q = vec2(atan(d.y, d.x) * 22., d.z / max(length(d.xy), .05) * 22. + cameraPosition.z);
+  float m = soft(q * .2 + 3.), n = soft(q * .55 + 11.), s = soft(q * 1.3), crown = smoothstep(.40, .62, m * .5 + n * .32 + s * .18 + (5.2 - q.y) * .035), lawn = smoothstep(.9, -1.2, q.y), green = max(crown, lawn);
+  vec3 leaf = mix(vec3(.17, .23, .085), vec3(.80, .84, .42), smoothstep(.25, .8, n * .5 + s * .5));
+  vec3 day = mix(vec3(1., .99, .97) * 1.45, mix(leaf, vec3(.62, .68, .32), lawn) * .62, green * .88), eve = mix(vec3(.05, .10, .24), vec3(.010, .020, .028), green * .8);
+  o = vec4(day * uDay + eve * .55 * uEve, uFlip > .5 ? 1. : 60.); }`;
 const PICK = `precision highp float; uniform float uId; out vec4 o; void main() { o = vec4(uId / 255., 0., 0., 1.); }`;
 
 export class Suite extends Engine {

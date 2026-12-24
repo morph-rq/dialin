@@ -1,6 +1,6 @@
 // Draws the residence: loads the baked room and pieces, lights them, and turns the room into a drawing and into the ivory studio.
 // It knows nothing of clicks or prices; director.js tells it where the camera stands and what the light does.
-import * as T from "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js";
+import * as T from "../demo/lib/three.module.min.js";
 import * as S from "./shaders.js";
 export { T };
 const V3 = T.Vector3, V4 = T.Vector4, { cos, sin, max, min, round, PI, hypot } = Math, rad = PI / 180;
@@ -57,7 +57,7 @@ export class Engine {
       uStage: u(new V4()), uStageDir: u(new V4(0, 1, 1, 0)), uUnder: u(white), uUnderK: u(new V4(1, 1, 0, 0)), uGlass: u(one), uGlossy: u(0),
       uDay: u(1), uEve: u(0), uBoxLo: u(new V3(...ROOM.lo)), uBoxHi: u(new V3(...ROOM.hi)), uBoxAt: u(new V3(...ROOM.eye)), uRoomLum: u(new T.Vector2(0.4, 0.15)),
       uWave: u([new V4(0, 0, 0, 0), new V4(0, 0, 0, 0)]), uWaveK: u([new V3(0.3, 0, 1), new V3(0.3, 0, 1)]), uGold: u(new V3(0.86, 0.6, 0.27)), uInk: u(0), uFlip: u(0), uRim: u(2.2), uDim: u(1), uHold: u(0), uHero: u(new V4()), uHang: u(new V4()), uArch: u(new V3(0.66, 1.08, 1.25)), uPage: u(1), uLamp: u(new V4()),
-      uWeave: u(grey), uParquet: u(grey), uViewDay: u(white), uViewEve: u(white), uIvory: u(0), uUnproject: u(new T.Matrix4()),
+      uWeave: u(grey), uParquet: u(grey), uViewDay: u(white), uViewEve: u(white), uIvory: u(0), uCut: u(new V4(0, 0, 0, -1)), uNear: u(0), uBound: u(new V4(-1e3, 1e3, -1e3, 1e3)), uUnproject: u(new T.Matrix4()),
     };
     this.white = white; this.clear = one; this.dirty = true; this.rested = 0; this.frames = 0;
     this.quadScene = new T.Scene(); this.quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -271,7 +271,7 @@ export class Engine {
     // light
     U.uDay.value = v.day; U.uEve.value = v.eve * 1.75; /* the film is exposed longer in the evening */ this.sun(v.sun?.az ?? SUN.az, v.sun?.el ?? SUN.el, SUN.power * (v.sun?.k ?? v.day), v.sun?.color ?? SUN.color);
     U.uIvory.value = v.ivory || 0; U.uPage.value = v.page ?? 1; U.uInk.value = v.ink || 0; U.uRim.value = v.rim ?? 2.2; U.uDim.value = v.dim ?? 1; for (let i = 0; i < 2; i++) { const w = v.waves?.[i]; U.uWaveK.value[i].set(w?.width ?? 0.3, w ? 1 : 0, w?.side ?? 1); if (w) U.uWave.value[i].set(w.at.x, w.at.y, w.at.z, w.r); }
-    this.studio(v); const room = !(v.ivory >= 1 && (v.ink || 0) < 0.004 && v.gone); this.room = room;
+    this.studio(v); const room = !(v.ivory >= 1 && (v.ink || 0) < 0.004 && v.gone); this.room = room; this.parting = !!v.waves?.[0]; { const p = v.pos, c = U.uCut.value; U.uNear.value = this.parting ? min(1.3, max(0, v.waves[0].r)) : 0; if (!this.parting) c.set(0, 0, 0, -1); else if (p.z > 3.62) c.set(0, 0, 1, -3.55); else if (p.x < ROOM.lo[0] + 0.06) c.set(-1, 0, 0, ROOM.lo[0] + 0.1); else if (p.x > ROOM.hi[0] - 0.06) c.set(1, 0, 0, 0.1 - ROOM.hi[0]); else if (p.y < 0.42) c.set(0, -1, 0, 0.5); else if (p.y > ROOM.hi[1] - 0.06) c.set(0, 1, 0, 0.1 - ROOM.hi[1]); else c.set(0, 0, 0, -1); this.over = this.parting && p.z > 3.62 && v.waves[0].r > 3.6; if (this.over) U.uBound.value.set(ROOM.lo[0] - 0.04, ROOM.hi[0] + 0.04, ROOM.lo[1] - 0.04, ROOM.hi[1] + 0.04); else U.uBound.value.set(-1e3, 1e3, -1e3, 1e3); }
     this.rooms(room); this.back.renderOrder = room ? 8 : -5;
     for (const [id, p] of this.pieces) { p.group.visible = v.shown ? v.shown(id) : true; }
     // what the floor mirrors
@@ -292,13 +292,13 @@ export class Engine {
     if (!still) { this.pass(P.final, null); return true; }
     this.pass(P.final, this.ldr); P.copy.uniforms.uA.value = this.ldr.texture; P.copy.uniforms.uMix.value = 1 / this.rested; this.pass(P.copy, this.sum); P.copy.uniforms.uA.value = this.sum.texture; P.copy.uniforms.uMix.value = 1; this.pass(P.copy, null); return true;
   }
-  /** A neighbouring room is drawn only while its arch lies within the picture. */
+  /** A neighbouring room is drawn only while its arch lies within the picture, and not while the camera, on its way to a piece, stands in it: its walls would hide everything. */
   rooms(on) {
-    const { cam } = this, e = (this.see ??= new T.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements, x0 = cam.matrixWorld.elements[12], hidden = {};
+    const { cam } = this, e = (this.see ??= new T.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements, x0 = cam.matrixWorld.elements[12], hidden = {}, gone = (g) => this.over || (this.parting && (g === "hall" ? x0 < ROOM.lo[0] + 0.06 : g === "dining" && x0 > ROOM.hi[0] - 0.06));
     for (const [g, d] of Object.entries(DOORS)) { if (d.side * (x0 - d.x) > -0.2) continue; let l = true, r = true, b = true, t = true, back = true;
       for (const y of [0.6, 2.9]) for (const z of [0, 4]) { const X = e[0] * d.x + e[4] * y + e[8] * z + e[12], Y = e[1] * d.x + e[5] * y + e[9] * z + e[13], W = e[3] * d.x + e[7] * y + e[11] * z + e[15]; l &&= X < -W; r &&= X > W; b &&= Y < -W; t &&= Y > W; back &&= W < 0.05; }
       hidden[g] = l || r || b || t || back; }
-    for (const o of this.statics) o.visible = on && !o.userData.only && !hidden[o.userData.group];
+    for (const o of this.statics) o.visible = on && !o.userData.only && !hidden[o.userData.group] && !(o.userData.group in DOORS && gone(o.userData.group));
   }
   pass(m, target) { this.quad.material = m; this.gl.setRenderTarget(target); this.gl.render(this.quadScene, this.quadCam); }
 

@@ -1,7 +1,7 @@
 // The runway. Every robe is a body made of its two photographs: front and back lie on a relief and hang as cloth from a brass rail.
 // Where a robe is depends only on `at` (the number of the robe in front, with fractions), so the queue can be pushed both ways at any speed;
 // swinging, lagging hems and flying sleeves are springs that answer to that movement.
-import * as T from "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js";
+import * as T from "../demo/lib/three.module.min.js";
 import { LOOKS, TILE } from "./robes.js";
 const { sin, cos, exp, abs, min, max, PI, hypot, round, atan, sqrt } = Math, step = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const EYE = 0.96, FAR = 5.2, WALL = -9, RAIL = 2.36, NECK = 1.58, F = (n) => Number(n).toFixed(5);
