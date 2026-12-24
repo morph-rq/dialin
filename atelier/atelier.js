@@ -22,9 +22,9 @@ for (const f of FABRICS) f.t_ = " " + norm([f.f, f.l, f.a, f.id, f.s, ...["ru", 
 function finds(f, q) { return q.every((w) => { const p = w.match(/^(до|under)?(\d{4,})$/); if (p) return (tenge(f) || 1e12) <= +p[2]; const s = w.length > 4 ? w.slice(0, -2) : w.length > 3 && /[а-я]/.test(w) ? w.slice(0, -1) : w; return f.t_.includes(" " + s) || (/\d/.test(w) && w.length > 3 && f.t_.includes(w)); }); }
 function chosen() { const q = norm(want.q).replace(/(до|under) (\d)/g, "$1$2").replace(/(\d) (?=\d{3}\b)/g, "$1").split(" ").filter((w) => w && !["и", "с", "в", "на", "для", "из", "and", "in", "with", "for"].includes(w)); return FABRICS.filter((f) => (!want.kind || f.k === want.kind) && (!want.hue || f.h === want.hue || f.hl === want.hue) && (!want.look || (want.look === "plain") === !f.y) && (!want.family || f.f === want.family) && (!want.size || f.s === want.size) && (!want.fibre || f.w?.some(([, m]) => m === want.fibre)) && (!want.price || (tenge(f) >= PRICES[want.price][0] && tenge(f) < PRICES[want.price][1])) && finds(f, q)); }
 
-const EVENING = false; // the switch comes back when the evening light of this room is computed
+const EVENING = true;
 /* ---- state: what the room wears, which thing is being dressed ---- */
-let room = null, now = by.get(START), slot = "all", look = {}, pair = false, eve = false, list = FABRICS, more = false, used = store.get("dialin-atelier", false);
+let room = null, now = by.get(START), slot = "all", look = {}, pair = true, eve = false, list = FABRICS, more = false, used = store.get("dialin-atelier", false);
 const sprite = (f) => { const i = FABRICS.indexOf(f), rows = ceil(FABRICS.length / COLS); return `background-position:${((i % COLS) / (COLS - 1)) * 100}% ${(floor(i / COLS) / (rows - 1)) * 100}%;background-size:${COLS * 100}% ${rows * 100}%`; };
 /** Plain cloths of the stock that go with a fabric: a pale one for the large pieces, a deep one for the small. */
 function mates(f) {

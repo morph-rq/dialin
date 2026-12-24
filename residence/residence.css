@@ -340,3 +340,8 @@ body[data-tab=parts] .top::before{opacity:.94}
 #side.collection h2{margin-top:24px}
 #side.collection .x{right:-8px}
 @media(max-width:410px){#side.collection h2{font-size:34px}}
+
+[hidden]{display:none!important}
+.arch::before{content:"";position:absolute;inset:0;border-radius:999px 999px 0 0;background:url(w/still-tall.webp) 50% 62%/cover;opacity:calc(.34 + .5*var(--done,0));filter:saturate(calc(.25 + .7*var(--done,0)));transition:opacity .9s,filter .9s;animation:arch-in 1.1s both}
+@keyframes arch-in{from{opacity:0}}
+body:not([data-scene=wait]) .arch::before{opacity:0;animation:none;transition:opacity .35s}

@@ -33,7 +33,7 @@ h1,h2 { font-weight:250; letter-spacing:-.022em; font-variation-settings:"FLAR" 
 #places [aria-pressed=true]::after,#places .lit::after,#places button:hover::after { transform:scaleX(1) }
 #places i { width:17px; height:17px; background-image:url(samples.webp); outline:1px solid rgb(255 250 240/.7) }
 #light { right:var(--side) }
-#hint { margin:0 0 10px; max-width:25em; font-size:17px; line-height:1.4; text-wrap:pretty; transition:opacity .6s }
+#hint { margin:0 0 10px; width:fit-content; padding:9px 14px 10px; background:rgb(37 28 19/.62); text-shadow:none; max-width:25em; font-size:17px; line-height:1.4; text-wrap:pretty; transition:opacity .6s }
 #hint.off { opacity:0 }
 #bar { position:absolute; z-index:2; left:0; right:0; bottom:0; height:2px; background:#e6c384; transform:scaleX(var(--k,0)); transform-origin:left; transition:transform .4s,opacity .6s 1s }
 .ready #bar { opacity:0 }
@@ -166,7 +166,7 @@ dd { margin:0; overflow-wrap:anywhere }
 /* ---- phone: the room above, the fabrics below; the sheet can be pulled up ---- */
 @media (max-width:819px) {
   :root { --top:54px; --side:16px; --room:max(46dvh,250px) }
-  .links { display:none }
+  .links { position:absolute; left:var(--side); top:calc(var(--top) - 12px); gap:20px; font-size:15.5px }
   .logo img { height:25px }
   .tools { width:auto; gap:14px; margin-left:auto }
   .langs button { padding:12px 10px 12px 0 }
