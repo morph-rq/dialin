@@ -25,7 +25,7 @@ function chosen() { const q = norm(want.q).replace(/(до|under) (\d)/g, "$1$2")
 const EVENING = true;
 /* ---- state: what the room wears, which thing is being dressed ---- */
 let room = null, now = by.get(START), slot = "all", look = {}, pair = true, eve = false, list = FABRICS, more = false, used = store.get("dialin-atelier", false);
-const sprite = (f) => { const i = FABRICS.indexOf(f), rows = ceil(FABRICS.length / COLS); return `background-position:${((i % COLS) / (COLS - 1)) * 100}% ${(floor(i / COLS) / (rows - 1)) * 100}%;background-size:${COLS * 100}% ${rows * 100}%`; };
+const sprite = (f) => { const i = FABRICS.indexOf(f), rows = ceil(FABRICS.length / COLS); return `background-color:lab(${f.c.join(" ")});background-position:${((i % COLS) / (COLS - 1)) * 100}% ${(floor(i / COLS) / (rows - 1)) * 100}%;background-size:${COLS * 100}% ${rows * 100}%`; };
 /** Plain cloths of the stock that go with a fabric: a pale one for the large pieces, a deep one for the small. */
 function mates(f) {
   const [l, a, b] = f.c, plain = FABRICS.filter((x) => !x.y && x !== f && x.f !== f.f), near = (L_, A, B, not) => plain.filter((x) => x !== not).map((x) => [hypot(x.c[0] - L_, (x.c[1] - A) * 1.8, (x.c[2] - B) * 1.8), x]).sort((p, q) => p[0] - q[0])[0][1];

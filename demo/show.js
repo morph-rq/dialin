@@ -86,6 +86,12 @@ async function play() {
 }
 function end() { run++; playing = false; at = null; ring.classList.remove("on", "down"); button.style.setProperty("--k", 0); face(); if (living) window.director?.touch(null); }
 
+/* ---- while the living room loads: how far it is, and a word when the connection is slow ---- */
+const wait_ = $("#wait"); if (living && wait_) {
+  const part = document.createElement("b"), slow = document.createElement("span"), from = performance.now(); part.setAttribute("aria-hidden", "true"); part.style.cssText = "font-weight:inherit;font-variant-numeric:tabular-nums"; slow.style.cssText = "flex-basis:100%;display:block"; $("span", wait_).after(part);
+  const look = () => { if (body.dataset.scene !== "wait") return; const k = Math.round((parseFloat($("#arch").style.getPropertyValue("--done")) || 0) * 100); part.textContent = k ? ` ${k}\u00a0%` : ""; if (performance.now() - from > 12000) { slow.textContent = document.documentElement.lang === "en" ? "The connection is slow. Next time the room opens at once." : "Связь медленная. В следующий раз комната откроется сразу."; if (!slow.isConnected && "serviceWorker" in navigator) wait_.append(slow); } setTimeout(look, 300); }; look();
+}
+
 /* ---- beginning and end ---- */
 for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(t, (e) => { if (!e.isTrusted) return; touched = true; yours.classList.remove("on"); if (playing && !e.target.closest?.("#show")) end(); }, { passive: true, capture: true });
 button.addEventListener("click", () => (playing ? end() : play()));
