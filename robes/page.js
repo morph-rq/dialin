@@ -89,7 +89,7 @@ const seen = () => { if (used) return; used = true; store.set("dialin-robes", tr
 function turnWord() { fill($("#turn"), way && el("button", { class: "text small", onclick: () => (show ? stop() : start()) }, say(show ? "halt" : "run")), way && el("button", { class: "text", onclick: () => { stop(); seen(); way.face(!back); } }, say(back ? "front" : "back"))); }
 function photo() { const e = $("#flat"), on = body.classList.contains("nogl"); e.hidden = !on; if (on && now) fill(e, [0, now.pj ? 1 : 1].map((i) => el("img", { src: `p/${now.id}-${i}.webp`, alt: `${now.t}, ${about(now)}` }))); }
 function texts() {
-  document.documentElement.lang = lang; document.title = say("page"); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); fill($("#links"), el("a", { href: "../residence/index.html" }, say("rooms")), el("a", { href: "../atelier/index.html" }, say("cloth")), el("a", { href: location.pathname, "aria-current": "page" }, say("robes")));
+  document.documentElement.lang = lang; document.title = say("page"); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); fill($("#links"), el("a", { href: "../index.html" }, lang === "en" ? "House" : "Дом"), el("a", { href: "../residence/index.html" }, say("rooms")), el("a", { href: "../atelier/index.html" }, say("cloth")), el("a", { href: location.pathname, "aria-current": "page" }, say("robes")));
   $("#title h1").textContent = say("title"); $("#lead").textContent = say("lead", LOOKS.length); $("#hint").textContent = say("hint"); count(); sift();
 }
 

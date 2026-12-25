@@ -2,7 +2,7 @@
 // It starts when nobody has touched the page for a few seconds; the first touch ends it and leaves everything as it is.
 // Loaded by the demo's living room and Atelier (pipeline/demo.py). The robes page has a show of its own.
 const Q = new URLSearchParams(location.search), body = document.body, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const living = body.dataset.scene !== undefined, calm = matchMedia("(prefers-reduced-motion: reduce)").matches, STOP = Symbol("stop"), KEY = living ? "dialin-show-living" : "dialin-show-atelier";
+const house = !!$("#lift"), living = !house && body.dataset.scene !== undefined, calm = matchMedia("(prefers-reduced-motion: reduce)").matches, STOP = Symbol("stop"), KEY = house ? "dialin-show-house" : living ? "dialin-show-living" : "dialin-show-atelier";
 const words = () => (document.documentElement.lang === "en" ? ["Show", "Stop"] : ["Показ", "Стоп"]), said = { get: () => { try { return sessionStorage.getItem(KEY); } catch { return null; } }, set: () => { try { sessionStorage.setItem(KEY, "1"); } catch { /* storage may be closed */ } } };
 
 document.head.append(Object.assign(document.createElement("style"), { textContent: `
@@ -15,13 +15,13 @@ document.head.append(Object.assign(document.createElement("style"), { textConten
 #tap.on { opacity:1; scale:1 } #tap.down { scale:.7; background:rgb(168 127 61/.62) }
 #yours { position:fixed; z-index:59; left:50%; bottom:max(118px,calc(env(safe-area-inset-bottom) + 104px)); translate:-50% 12px; margin:0; padding:11px 18px 12px; width:max-content; max-width:calc(100vw - 40px); background:rgb(37 28 19/.86); color:#fdf8ee; font-size:16px; line-height:1.35; opacity:0; pointer-events:none; transition:opacity .5s,translate .7s cubic-bezier(.2,.72,.16,1) }
 #yours.on { opacity:1; translate:-50% 0 }
-@media (max-width:819px) { #stage #show { bottom:46px } }
+@media (max-width:819px) { #stage #show { bottom:46px } #bar #show { min-width:44px; justify-content:center } #bar #show span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
 @media (prefers-reduced-motion:reduce) { #tap,#yours,#show::after { transition-duration:.01s } }
 ` }));
 const ring = Object.assign(document.createElement("i"), { id: "tap" }), button = Object.assign(document.createElement("button"), { id: "show", type: "button" });
 ring.setAttribute("aria-hidden", "true");
 const yours = Object.assign(document.createElement("p"), { id: "yours" }); yours.setAttribute("role", "status"); // after the last step the visitor is invited
-const invite = () => { yours.textContent = document.documentElement.lang === "en" ? (living ? "Your turn: choose any piece." : "Your turn: choose any fabric.") : living ? "Теперь вы: нажмите на любую вещь." : "Теперь вы: нажмите на любую ткань."; yours.classList.add("on"); setTimeout(() => yours.classList.remove("on"), 5200); };
+const invite = () => { const en = document.documentElement.lang === "en"; yours.textContent = house ? (en ? "Your turn: open a floor or any piece." : "Теперь вы: откройте этаж или любую вещь.") : en ? (living ? "Your turn: choose any piece." : "Your turn: choose any fabric.") : living ? "Теперь вы: нажмите на любую вещь." : "Теперь вы: нажмите на любую ткань."; yours.classList.add("on"); setTimeout(() => yours.classList.remove("on"), 5200); };
 
 let run = 0, playing = false, touched = false, at = null;
 const face = () => { button.innerHTML = (playing ? '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1h3v10H1zM7 1h3v10H7z"/></svg>' : '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M1 .6 10.6 6 1 11.4z"/></svg>') + `<span>${words()[+playing]}</span>`; button.setAttribute("aria-pressed", String(playing)); };
@@ -79,8 +79,25 @@ const ATELIER = [
   async () => { await tap(lamp(false)); await wait(1200); }, () => cloth("L0493", 800),
 ];
 
+/* ---- the house: a floor, two rooms, a lamp that is lit, a sofa, and out again ---- */
+const calmHouse = (where) => () => { const s = window.stage; return s && !s.run && s.where === where; };
+/** Tap something that lies in the picture and has no element of its own. */
+async function touch(id) { const s = window.stage, p = s?.places[id], q = p && s.project([p.at[0], p.at[1], p.at[2] + s.height(p.f) + (p.lo[2] + p.hi[2]) / 2]); if (!q) return; const e = Object.assign(document.createElement("a"), { href: `#${id}` }); e.style.cssText = `position:fixed;left:${q[0] - 4}px;top:${q[1] - 4}px;width:8px;height:8px`; body.append(e); await tap(e); e.remove(); }
+async function look(way, ms) { let gone = 0; const from = performance.now(); await until(() => { const k = Math.min(1, (performance.now() - from) / ms), e = k * k * (3 - 2 * k); window.stage.turn(way * (e - gone), 0); gone = e; return k >= 1; }, ms + 4000); }
+const HOUSE = [
+  async () => { if (window.stage.where !== "house") { location.hash = ""; await until(calmHouse("house")); } await tap('#lift [data-floor="3"]'); await until(calmHouse("floor"), 14000); await wait(500); },
+  async () => { await look(0.7, 2400); await look(-0.7, 1800); },
+  async () => { await tap('.marks a[href="#3-3"]'); await until(calmHouse("room")); await wait(2600); },
+  async () => { await touch("F3-086"); await until(calmHouse("piece")); await wait(900); await look(0.9, 2200); },
+  async () => { await tap("#object [rel=next]"); await until(calmHouse("piece")); await wait(900); await look(-0.8, 2000); },
+  async () => { await tap("#object .back"); await until(calmHouse("room")); await wait(700); await tap("#room [rel=next]"); await until(calmHouse("room")); await wait(1700); },
+  async () => { await tap(() => { const b = $("#time"); return b.getAttribute("aria-pressed") === "true" ? null : b; }); await wait(3600); },
+  async () => { await tap("#room .back"); await until(calmHouse("floor")); await wait(900); await tap('#lift [data-floor="4"]'); await until(calmHouse("floor")); await wait(1500); await look(0.5, 2000); },
+  async () => { await tap(() => { const b = $("#time"); return b.getAttribute("aria-pressed") === "true" ? b : null; }); await wait(1200); location.hash = ""; await until(calmHouse("house")); await wait(400); },
+];
+
 async function play() {
-  const steps = living ? LIVING : ATELIER; playing = true; at = null; said.set(); face(); const my = ++run; button.style.setProperty("--k", 0);
+  const steps = house ? HOUSE : living ? LIVING : ATELIER; playing = true; at = null; said.set(); face(); const my = ++run; button.style.setProperty("--k", 0);
   try { for (let i = 0; i < steps.length; i++) { button.style.setProperty("--k", ((i + 0.6) / steps.length).toFixed(3)); await steps[i](); if (run !== my) throw STOP; } } catch (e) { if (e !== STOP) console.warn("the show ended early:", e); }
   if (run === my) { end(); invite(); }
 }
@@ -100,9 +117,9 @@ for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListe
 button.addEventListener("click", () => (playing ? end() : play()));
 new MutationObserver(face).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 (async () => {
-  const ready = () => (living ? window.ready && window.director && !director.flat && body.dataset.scene === "room" && director.mode === "room" : body.classList.contains("ready")); await new Promise((ok) => { const look = () => (ready() ? ok() : setTimeout(look, 200)); look(); });
-  body.append(ring, yours); face(); if (living) { $(".more").prepend(button); } else $("#stage").append(button);
+  const ready = () => (house ? window.ready && window.stage && body.dataset.scene === "house" && !window.stage.run : living ? window.ready && window.director && !director.flat && body.dataset.scene === "room" && director.mode === "room" : body.classList.contains("ready")); await new Promise((ok) => { const look = () => (ready() ? ok() : setTimeout(look, 200)); look(); });
+  body.append(ring, yours); face(); if (house) $("#bar").insertBefore(button, $("#time")); else if (living) { $(".more").prepend(button); } else $("#stage").append(button);
   const plain = !location.hash && !["piece", "still", "quick", "flat", "noshow"].some((k) => Q.has(k)); if (calm || !plain || said.get()) return;
-  const from = performance.now(), look = () => { if (touched || playing || $("dialog[open]")) return; if (!document.hidden && performance.now() - from > 3600) return play(); setTimeout(look, 200); }; look();
+  const from = performance.now(), look = () => { if (touched || playing || $("dialog[open]")) return; if (!document.hidden && performance.now() - from > (house ? 7000 : 3600)) return play(); setTimeout(look, 200); }; look();
 })();
 window.show = { play, end };

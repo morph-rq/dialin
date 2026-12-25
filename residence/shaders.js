@@ -1,10 +1,10 @@
 // Every surface of the residence is drawn by one program with a few variants. Lengths are metres, z is up.
-const HEAD = `precision highp float; precision highp int; precision highp sampler2DShadow; precision highp sampler3D;
+export const HEAD = `precision highp float; precision highp int; precision highp sampler2DShadow; precision highp sampler3D;
 #define PI 3.14159265
 `;
 
 // shared by all surfaces and by the backdrop: light codes, mirrors, soft shadows, the ivory studio
-const COMMON = /* glsl */ `
+export const COMMON = /* glsl */ `
 uniform vec2 uRes; uniform float uTime, uSeed;
 uniform vec3 uPaper;                       // the page's ivory, as light
 uniform vec2 uCode;                        // stored light: log(1 + k x)
@@ -32,7 +32,7 @@ float level(float r) { for (int i = 1; i < 6; i++) if (r < uMirLevels[i]) return
 float shade(sampler2D depth, sampler2DShadow test, mat4 m, vec3 p, vec3 n, vec3 l, vec4 k, int taps) {
   // k: size of the map in metres, its depth in metres, softness (metres of blur per metre of distance), least blur
   float slope = 1. - sat(dot(n, l));
-  vec4 q = m * vec4(p + n * (.006 + .02 * slope), 1.);
+  vec4 q = m * vec4(p + n * (.006 + .02 * slope) * (k.w / .012), 1.);
   vec3 s = q.xyz * .5 + .5;
   if (s.x <= .002 || s.y <= .002 || s.x >= .998 || s.y >= .998 || s.z >= 1.) return 1.;
   vec2 ts = vec2(textureSize(depth, 0)), as = vec2(1., ts.x / ts.y);
@@ -54,6 +54,7 @@ uniform vec4 uStage;      // place of the piece on the floor (xyz) and how much 
 uniform vec4 uStageDir;   // heading of the presentation camera (xy), -, strength of the arch
 uniform vec3 uArch;       // half its width, where the curve begins, how far behind the piece it stands
 uniform float uPixel;     // width of one screen point at a distance of one metre
+uniform float uGround;    // how high the floor of the studio lies
 uniform vec4 uHang;       // for a picture on the wall: half width, half height, how far from the wall, 1 = it hangs
 uniform sampler2D uUnder; uniform vec4 uUnderK;   // light on the floor beneath the piece: half width, cos and sin of its turn, strength
 uniform sampler2D uGlass; uniform float uGlossy;  // what a polished floor mirrors
@@ -75,10 +76,10 @@ vec3 lamp(vec3 p, vec3 n) { // light through the open rims of a drum shade, and 
 }
 vec3 studio(vec3 ro, vec3 rd, float key) {
   vec2 h = uStageDir.xy, side = vec2(h.y, -h.x);   // h points from the camera to the piece
-  vec3 o = ro - uStage.xyz; o.z = ro.z;
+  vec3 o = ro - uStage.xyz; o.z = ro.z - uGround;
   vec3 paper = uPaper * uPage, col = paper;
   if (uHang.w > 0.) {      // the wall stands right behind the picture; light falls from upper left
-    float t = dot(rd.xy, h); if (t <= 1e-4) return col; vec3 p = o + rd * ((uHang.z - dot(o.xy, h)) / t); vec2 q = vec2(dot(p.xy, side), p.z - uStage.z);
+    float t = dot(rd.xy, h); if (t <= 1e-4) return col; vec3 p = o + rd * ((uHang.z - dot(o.xy, h)) / t); vec2 q = vec2(dot(p.xy, side), p.z + uGround - uStage.z);
     float s1 = 0., s2 = 0.; { vec2 c = q - vec2(.05, -.07), a = smoothstep(vec2(-.10), vec2(.10), uHang.xy - abs(c)); s1 = a.x * a.y; c = q - vec2(.16, -.22); a = smoothstep(vec2(-.42), vec2(.42), uHang.xy - abs(c)); s2 = a.x * a.y; }
     return col * (1. - (s1 * .34 + s2 * .20) * uStage.w) * (1. - .05 * smoothstep(1.2, 4., length(q)));
   }
@@ -93,35 +94,36 @@ vec3 studio(vec3 ro, vec3 rd, float key) {
     float fade = uStageDir.w * smoothstep(-.02, .55 * z, p.y);
     col *= 1. - fade * (inner * .135 + in_ * .035) + fade * edge * .04;
   }
-  if (uLamp.w > 0. && dist > 0.) col += uPaper * lamp(vec3(w.xy + uStage.xy, w.z), vec3(-h, 0.));
+  if (uLamp.w > 0. && dist > 0.) col += uPaper * lamp(vec3(w.xy + uStage.xy, w.z + uGround), vec3(-h, 0.));
   if (tf < 1e4) {
     vec3 f = o + rd * tf; vec2 d = f.xy;
     float open = under(d), pool = exp(-dot(d, d) / (4.5 * z * z)), s = mix(1., open, .93) * mix(1., mix(.60, 1., key), uStage.w);
     s *= 1. + .018 * pool * uStage.w;
     vec3 fl = paper * mix(vec3(s), pow(vec3(s), vec3(.90, 1., 1.16)), .55);  // shade on ivory is a little warm
-    if (uLamp.w > 0.) fl += uPaper * lamp(vec3(d + uStage.xy, 0.), vec3(0., 0., 1.)) * mix(1., open, .6);
+    if (uLamp.w > 0.) fl += uPaper * lamp(vec3(d + uStage.xy, uGround), vec3(0., 0., 1.)) * mix(1., open, .6);
     if (uGlossy > 0.) { vec4 m = textureLod(uGlass, gl_FragCoord.xy / uRes, 2.2); float fr = (.04 + .26 * pow(1. - sat(-rd.z), 4.)) * uGlossy * uStage.w; fl = fl * (1. - m.a * fr) + m.rgb * fr; }
     col = mix(col, fl, smoothstep(1., 0., sat((dot(d, h) - back * .45) / (back * .55))));   // the floor melts into the wall before the arch
   }
   return col;
 }
 float keyShade(vec3 p, vec3 n) { return uKeyCol.r > 0. ? shade(uKeyDepth, uKeyTest, uKeyMat, p, n, -uKeyDir, uKeyK, uTaps) : 1.; }
-float floorKey(vec3 ro, vec3 rd) { if (rd.z > -1e-4 || uKeyCol.r <= 0.) return 1.; vec3 p = ro + rd * (-ro.z / rd.z);
+float floorKey(vec3 ro, vec3 rd) { if (rd.z > -1e-4 || uKeyCol.r <= 0.) return 1.; vec3 p = ro + rd * ((uGround - ro.z) / rd.z);
   if (distance(p.xy, uStage.xy) > uUnderK.x * 1.6) return 1.; return keyShade(p, vec3(0., 0., 1.)); }
 `;
 
 // how much of a spot is still the room: a wave runs out from the piece that was chosen
-const WAVE = /* glsl */ `
+export const WAVE = /* glsl */ `
 uniform vec4 uWave[2]; uniform vec3 uWaveK[2];     // centre of the change and its radius; its width, whether it is on, which side stays real
+uniform float uBig;                                // size of the grains: 1 for furniture, more for a house
 uniform float uInk, uHold;                         // uHold: 1 = this piece stays, whatever the room does
 uniform vec4 uHero;                                // middle and size of the chosen piece: nothing may stand before it
 float vPen;                                        // how much pen a spot still carries: lines before the piece fade out
 float wave(vec3 p, out float rim) {
   float real = 1.; rim = 0.;
   for (int i = 0; i < 2; i++) if (uWaveK[i].y > 0.) {
-    vec3 d = p - uWave[i].xyz; float r = length(d.xy) + abs(d.z) * .42 + (noise(p * 1.7) - .5) * .85 + (noise(p * 7.) - .5) * .16;
+    vec3 d = p - uWave[i].xyz; float r = length(d.xy) + abs(d.z) * .42 + ((noise(p / uBig * 1.7) - .5) * .85 + (noise(p / uBig * 7.) - .5) * .16) * uBig;
     float k = (r - uWave[i].w) * uWaveK[i].z; real = min(real, smoothstep(-uWaveK[i].x, uWaveK[i].x, k));
-    rim = max(rim, exp(-pow(abs(k + uWaveK[i].x * .2) / .035, 2.)) * uWaveK[i].y);
+    rim = max(rim, exp(-pow(abs(k + uWaveK[i].x * .2) / (.035 * uBig), 2.)) * uWaveK[i].y);
   }
   return real;
 }
@@ -129,15 +131,28 @@ uniform vec4 uCut, uBound; uniform float uNear;
 float remains(vec3 p, vec3 eye, out float rim) {
   rim = 0.; vPen = 1.; if (uHold >= 1.) return 1.; if (dot(uCut.xyz, p) + uCut.w > 0. || distance(p, eye) < uNear || p.x < uBound.x || p.x > uBound.y || p.y < uBound.z || p.y > uBound.w) discard; // what the camera passes through on its way, and the wall it has stepped behind
   float real = wave(p, rim);
-  if (uHold > 0.) { float n = noise(p * 9.) * .62 + noise(p * 31.) * .38, h = smoothstep(n - .1, n + .1, uHold * 1.2 - .1); rim = max(rim * (1. - h), exp(-pow((h - .5) / .16, 2.)) * .6); real = max(real, h); }
+  if (uHold > 0.) { float n = noise(p / uBig * 9.) * .62 + noise(p / uBig * 31.) * .38, h = smoothstep(n - .1, n + .1, uHold * 1.2 - .1); rim = max(rim * (1. - h), exp(-pow((h - .5) / .16, 2.)) * .6); real = max(real, h); }
   if (uHero.w > 0. && real < .999) {
     vec3 v = p - eye, h = uHero.xyz - eye; float hl = length(h), along = dot(v, h / hl);
-    if (along < hl - uHero.w * .4 && p.z > .02) { // the floor never hides anything
+    if (along < hl - uHero.w * .4 && p.z > uGround + .02) { // the floor never hides anything
       float off = length(v - h / hl * along) / (uHero.w * 1.35 * along / hl + .12); vPen = smoothstep(1., 2.1, off); if (off < 1. && real < .25 + .5 * grain(gl_FragCoord.xy)) discard; }
     if (real <= .002 && uInk <= .004) discard;
   }
   return real;
 }`;
+
+/** How a piece comes into being. uCome: how (1 its parts fly together, 2 turned on a lathe, 3 it fills like a cushion), how far (0..1), and its own size. */
+const COME = /* glsl */ `
+#ifdef PIECE
+in float unit; uniform vec4 uCome;
+vec3 come(vec3 p, vec3 n) {
+  if (uCome.y >= 1.) return p; float h = clamp((p.z - uLo.z) / uSpan.z, 0., 1.), t = uCome.y, s = uCome.z;
+  if (uCome.x < 1.5) { float k = clamp(t * 1.9 - unit * .55 - (uCome.w > 0. ? 1. - h : h) * .35, 0., 1.), e = 1. - k * k * (3. - 2. * k), a = unit * 251.; vec3 d = normalize(vec3(sin(a * 2.3), cos(a * 1.7), .55 + sin(a * 3.1))); return p + d * e * e * s * 1.3 + vec3(-p.y, p.x, 0.) * e * .9; }
+  if (uCome.x < 2.5) { float k = smoothstep(h * .72, h * .72 + .28, t), a = (1. - k) * 7.; return vec3(mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xy * k, mix(uLo.z, p.z, .25 + .75 * k)); }
+  float k = smoothstep(h * .45, h * .45 + .55, t), over = 1. + .10 * sin(k * PI) ; return vec3(mix(vec2(uLo.x + uSpan.x * .5, uLo.y + uSpan.y * .5), p.xy, mix(.86, 1., k) * over), uLo.z + (p.z - uLo.z) * mix(.04, 1., k) * over) - n * (1. - k) * s * .02;
+}
+#endif
+`;
 
 export const vertex = HEAD + /* glsl */ `
 in vec3 position; in vec2 nor;
@@ -150,10 +165,17 @@ in vec2 luv; centroid out vec2 vLuv;
 in vec3 day, eve; centroid out vec3 vDay, vEve;
 #endif
 #ifdef PIECE
-in vec4 open; centroid out vec4 vOpen;
+in vec4 open; centroid out vec4 vOpen; flat out float vUnit;
+#endif
+#ifdef OWN
+in vec3 own; centroid out vec3 vOwn;
+#endif
+#ifdef TINT
+in vec4 tint; centroid out vec4 vTint; uniform int uAway;
 #endif
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uLo, uSpan;
 out vec3 vP, vN, vO, vON;
+` + COME + /* glsl */ `
 #ifdef SHEER
 uniform float uTime;
 #endif
@@ -161,7 +183,19 @@ void main() {
   vec3 p = position * uSpan + uLo;
   vec2 e = nor * 2. - 1.; vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
   vO = p; vON = n = normalize(n);
+#ifdef PIECE
+  p = come(p, n); vUnit = unit;
+#endif
+#ifdef OWN
+  vOwn = own;
+#endif
+#ifdef TINT
+  vTint = tint;
+#endif
   vec4 w = modelMatrix * vec4(p, 1.);
+#ifdef TINT
+  { int k = int(unit * 255. + .5); if (k < 31 && ((uAway >> k) & 1) == 1) w.xyz = modelMatrix[3].xyz - vec3(0., 0., 500.); }
+#endif
   vP = w.xyz; vN = mat3(modelMatrix) * n;
 #ifdef UV
   vUv = uv * uUv.zw + uUv.xy;
@@ -178,7 +212,19 @@ void main() {
 }`;
 
 export const depthVertex = HEAD + `in vec3 position; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uLo, uSpan; out float vZ;
-void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position * uSpan + uLo, 1.); vZ = gl_Position.z * .5 + .5; }`;
+#ifdef AWAY
+uniform int uAway;
+#endif
+` + COME + `
+void main() { vec3 p = position * uSpan + uLo;
+#ifdef PIECE
+  p = come(p, vec3(0.));
+#endif
+  vec4 w = modelMatrix * vec4(p, 1.);
+#ifdef AWAY
+  { int k = int(unit * 255. + .5); if (k < 31 && ((uAway >> k) & 1) == 1) w.xyz = modelMatrix[3].xyz - vec3(0., 0., 500.); }
+#endif
+  gl_Position = projectionMatrix * viewMatrix * w; vZ = gl_Position.z * .5 + .5; }`;
 export const depthFragment = HEAD + `in float vZ; out vec4 o; void main() { o = vec4(vZ, 0., 0., 1.); }`;
 
 export const fragment = HEAD + COMMON + WAVE + /* glsl */ `
@@ -197,7 +243,16 @@ centroid in vec2 vLuv; uniform sampler2D uLDay, uLEve;
 centroid in vec3 vDay, vEve;
 #endif
 #ifdef PIECE
-centroid in vec4 vOpen; uniform float uIn; uniform mat4 uRigObj; uniform mat3 uStageRot; uniform float uGlow, uBulb;
+centroid in vec4 vOpen; flat in float vUnit; uniform float uIn; uniform mat4 uRigObj; uniform mat3 uStageRot; uniform float uGlow, uBulb, uWarm;
+#endif
+#ifdef OWN
+centroid in vec3 vOwn;                             // light from the piece's own lamps
+#endif
+#ifdef SPREAD
+uniform sampler2D uSpread, uSpreadOwn; uniform vec4 uSpreadAt;   // a floor's own picture of light: lower left corner, one over its size
+#endif
+#ifdef TINT
+centroid in vec4 vTint;                            // colour and metal, point by point: a whole floor in one go
 #endif
 #ifdef TILE
 uniform sampler2D uTile; uniform float uTileSize;
@@ -227,14 +282,27 @@ float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; r
 void main() {
   vec3 N0 = normalize(vN), V = normalize(cameraPosition - vP), On = normalize(vON);
   if (gl_FrontFacing == (uFlip > .5)) { N0 = -N0; On = -On; }
-  vec3 N = N0, alb = uColor; float rough = uRough, ao = 1.;
+  vec3 N = N0, alb = uColor; float rough = uRough, ao = 1., metal = uMetal;
+#ifdef TINT
+  float burns = smoothstep(.86, .94, vTint.a); alb = vTint.rgb * vTint.rgb; metal = min(vTint.a * 1.25, 1.) * (1. - burns); rough = mix(uRough, .30, metal);
+#endif
+#ifdef PIECE
+  vec4 seen_ = vOpen;
+  #ifdef SPREAD
+  vec2 su = (vO.xy - uSpreadAt.xy) * uSpreadAt.zw; seen_ = texture(uSpread, su);
+  #endif
+#endif
 
   float rim, real = remains(vP, cameraPosition, rim);
 
   vec3 px = dFdx(vO), py = dFdy(vO), a3 = abs(On);
   bool zz = a3.z > a3.x && a3.z > a3.y, xx = !zz && a3.x > a3.y;
 #ifdef TILE
+  #ifdef LAID                                  // the pattern runs with the cloth, as it was cut
+  { vec2 ts = vec2(textureSize(uTile, 0)), up = vec2(1., -ts.x / ts.y), q = vUv * up, gx = dFdx(q), gy = dFdy(q);
+  #else
   { vec2 q = zz ? vO.xy : xx ? vO.yz : vO.xz, gx = zz ? px.xy : xx ? px.yz : px.xz, gy = zz ? py.xy : xx ? py.yz : py.xz;
+  #endif
   #ifdef PARQUET
     const mat2 T = mat2(.70710678, .70710678, -.70710678, .70710678); q = T * q; gx = T * gx; gy = T * gy;
   #endif
@@ -242,6 +310,13 @@ void main() {
     alb = textureGrad(uTile, q, gx, gy).rgb;
   #ifdef PARQUET
     vec3 m = textureGrad(uParquet, q, gx, gy).rgb; rough = m.b; vec2 t = (m.xy * 2. - 1.) * .22; t = vec2(t.x * .7071 + t.y * .7071, -t.x * .7071 + t.y * .7071); N = normalize(N0 + vec3(t, 0.) * (zz ? 1. : 0.));
+  #endif
+  }
+#endif
+#ifdef GILT                                    // leaf over carving: warm, uneven, the red ground showing in the hollows, rubbed bright on the heights
+  { float a = noise(vO * 38.), b = noise(vO * 150.), c = noise(vO * 8.); alb *= mix(vec3(.80, .73, .60), vec3(1.07, 1.05, 1.02), a * .55 + b * .45); rough = clamp(rough + (b - .5) * .20 + (c - .5) * .12, .07, 1.);
+  #ifdef PIECE
+    alb *= mix(vec3(.40, .23, .13), vec3(1.), smoothstep(.10, .62, vOpen.x * 1.25));
   #endif
   }
 #endif
@@ -288,7 +363,7 @@ void main() {
 #endif
   ) { sh = shade(uSunDepth, uSunTest, uSunMat, vP, N0, -uSunDir, uSunK, uTaps); room += uSunCol * nl * sh / PI; }
 
-  vec3 f0 = mix(vec3(.08 * uSpec), alb, uMetal), R = reflect(-V, N);
+  vec3 f0 = mix(vec3(.08 * uSpec), alb, metal), R = reflect(-V, N);
   float lod = rough, so = clamp(lr / max(uRoomLum.x * uDay + uRoomLum.y * uEve, .001) * 1.15, .10, 1.15);
   vec2 ab = brdf(rough, nv);
   float under_ = 1.; vec3 fr = f0 * ab.x + ab.y * min(1., uSpec * 2.);
@@ -300,12 +375,15 @@ void main() {
   if (uGlossy > 0. && zz) { vec2 u = gl_FragCoord.xy / uRes + N.xy * vec2(.03, .05); vec4 m = textureLod(uGlass, u, 1. + rough * 5.); float f = .035 + .75 * pow(1. - nv, 5.); spec = mix(spec, m.rgb * (f + .02), uGlossy * m.a * (1. - rough * .55)); }
 #endif
   float fuzz = uSheen > 0. ? uSheen * pow(1. - nv, 3.2) * .55 : 0.;
-  vec3 body_ = alb * (1. - uMetal) * (1. - fr) * under_, col = body_ * room * ao + spec + fuzz * room * mix(vec3(1.), alb * 2., .5);
+  vec3 body_ = alb * (1. - metal) * (1. - fr) * under_, col = body_ * room * ao + spec + fuzz * room * mix(vec3(1.), alb * 2., .5);
 
 #ifdef PIECE
   // light in the studio: how this spot sees the lamps all round, plus the one large lamp that throws a shadow
   if (uIn > 0.) {
-    vec4 T = vec4(vOpen.x * 1.25, (vOpen.yzw - .5) * 4.);
+    vec4 T = vec4(seen_.x * 1.25, (seen_.yzw - .5) * 4.);
+  #ifdef SPREAD
+    T = vec4(seen_.a * 1.25, (seen_.rgb - .5) * 4.);
+  #endif
     vec3 even = uRigObj[0].rgb;
     vec3 S = even * T.x + uRigObj[1].rgb * T.y + uRigObj[2].rgb * T.z + uRigObj[3].rgb * T.w; S = max(S, even * T.x * .12);
     vec3 no = uStageRot * N, n1 = uStageRot * N0; // world to object
@@ -313,14 +391,68 @@ void main() {
     S *= clamp(e1 / max(e0, vec3(.02)), .5, 1.8);
     float kl = dot(N, -uKeyDir), kw = sat((dot(N0, -uKeyDir) + .12) / 1.12), ks = kw > 0. ? keyShade(vP, N0) : 0.;
     S += uKeyCol * mix(sat(kl), kw, .5) * ks;
+    S += vec3(1., .70, .40) * uWarm * T.x * (.62 + .38 * N0.z);
     vec3 ro = uStageRot * R; float seen = sat(T.x * .9 + dot(T.yzw, ro) * .75 + .08);
     vec3 rs = vec3(R.x * uStageDir.y - R.y * uStageDir.x, R.x * uStageDir.x + R.y * uStageDir.y, R.z);
     vec3 st = textureLod(uMirStudio, pano(rs), level(lod)).rgb * fr * under_ * mix(.25, 1., seen);
     if (uCoat > 0.) { vec2 c = brdf(.06, nv); st += textureLod(uMirStudio, pano(rs), level(.06)).rgb * (.04 * c.x + c.y) * uCoat * mix(.2, 1., seen); }
+  #ifdef MIRROR                                // a looking-glass shows a room, not the photographer's lamps
+    st = textureLod(uMirDay, pano(rs), level(lod)).rgb * fr * 1.15;
+  #endif
     vec3 cs = body_ * S * ao + st + fuzz * S * mix(vec3(1.), alb * 2., .5);
+  #ifdef OWN
+    #ifdef SPREAD
+    cs += body_ * lit(texture(uSpreadOwn, su).rgb) * uBulb;
+    #else
+    cs += (body_ + fr * .35) * lit(vOwn) * uBulb;
+    #endif
+  #endif
+  #ifdef TINT
+    cs += alb * vec3(1., .82, .56) * burns * uBulb * 3.4;
+  #endif
     col = mix(col, cs, uIn);
   }
   col *= 1. + .16 * uGlow; col += uGold * uGlow * pow(1. - nv, 3.) * .3;   // under the pointer: a little more light, a thin warm rim
+#endif
+  float clear_ = 1.;
+#if defined(CRYSTAL) || defined(GLASS)
+  { // light goes in, meets the far side and comes out again somewhere else; each colour takes a slightly different way
+    vec3 v = V, n = N0, d; float bend = .012;
+  #ifdef CRYSTAL
+    vec3 cut = floor(On * 5.7 + .5), h = vec3(hash(cut + 1.7), hash(cut + 5.1), hash(cut + 9.2)) - .5, i = refract(-v, n, .645), b = normalize(n + h * 1.5); d = reflect(i, b); d = dot(d, n) > .2 ? d : i; bend = .05; vec3 tint = uColor;
+  #else
+    d = normalize(refract(-v, n, .69) * .75 - v * .25); vec3 tint = pow(uColor, vec3(.55 + 1.35 * pow(1. - nv, 1.6)));
+  #endif
+    float fz = .045 + .955 * pow(1. - nv, 5.);
+  #ifdef GLASS
+    clear_ = clamp(.16 + .62 * (1. - min(uColor.r, min(uColor.g, uColor.b))) + .85 * pow(1. - nv, 2.6), 0., 1.);
+  #endif
+    float lg = max(uRough, .02); vec3 e = normalize(cross(d, vec3(.31, .57, .76))) * bend, c;
+    c = vec3(roomMirror(normalize(d + e), lg).r, roomMirror(d, lg).g, roomMirror(normalize(d - e), lg).b) * tint * (.85 + .3 * so) + roomMirror(R, .02) * fz;
+  #ifdef PIECE
+    if (uIn > 0.) { vec3 q; vec2 k = uStageDir.xy;
+      #define TURNED(a_) vec3(a_.x * k.y - a_.y * k.x, a_.x * k.x + a_.y * k.y, a_.z)
+      float l = level(lg); vec3 a0 = normalize(d + e), a1 = normalize(d - e); q = vec3(textureLod(uMirStudio, pano(TURNED(a0)), l).r, textureLod(uMirStudio, pano(TURNED(d)), l).g, textureLod(uMirStudio, pano(TURNED(a1)), l).b) * tint + textureLod(uMirStudio, pano(TURNED(R)), level(.02)).rgb * fz;
+    #ifdef CRYSTAL
+      q = pow(max(q, 0.), vec3(1.75)) * 1.3;   // cut stones gather light: dark facets darker, bright ones burning
+    #endif
+      float o = vOpen.x * 1.25; q *= mix(.55, 1.05, smoothstep(.15, .8, o)); q += uColor * vec3(1., .85, .61) * uBulb * .5; c = mix(c, q, uIn); }
+  #endif
+    col = c + uColor * vec3(1., .80, .52) * uEve * .10;
+  #ifdef GLASS
+    clear_ = clamp(clear_ + max(lum(col) - 1.4, 0.) * .5, 0., 1.);
+  #endif
+  #ifdef PIECE
+    col *= 1. + .16 * uGlow;
+  #endif
+  }
+#endif
+#ifdef WINDOW
+  { // by day dark glass with the sky in it, in the evening somebody is at home, window after window
+    float h = fract(vUnit * 61.7), g = fract(vUnit * 17.3), y = fract(vO.z * uSpec), on = smoothstep(h * .72, h * .72 + .16, uBulb), fold = .5 + .5 * sin(dot(vO.xy, vec2(1., 1.3)) * uSpec * 88. + sin(vO.z * uSpec * 9.) * .8), drape = smoothstep(.35, .75, fold);
+    vec3 glassy = textureLod(uMirStudio, pano(vec3(R.x * uStageDir.y - R.y * uStageDir.x, R.x * uStageDir.x + R.y * uStageDir.y, max(R.z, .02))), 1.2).rgb * (.045 + .5 * pow(1. - nv, 4.)) * vec3(.80, .92, 1.08), warm = mix(vec3(1., .54, .20), vec3(1., .70, .38), g) * (.75 + 1.1 * h);
+    col = uColor * mix(.55, 1.25, drape) + glassy + warm * on * mix(.55, 1.1, drape) * (.7 + .5 * nv);
+  }
 #endif
 #ifdef SHADE
   col = uColor * (room * 1.05 + vec3(1., .80, .52) * uEve * (1.5 + .9 * nv));   // the cloth glows from the bulb inside
@@ -351,7 +483,10 @@ void main() {
     }
     col += uGold * rim * uRim;
   }
-#ifdef SHEER
+#ifdef GLASS
+  alpha = clear_ * (uHold < 1. ? real : 1.); 
+#endif
+#if defined(SHEER) || defined(GLASS)
   oColor = vec4(col, alpha);
 #else
   oColor = vec4(col, uFlip > .5 ? 1. : -(viewMatrix * vec4(vP, 1.)).z);
@@ -360,8 +495,15 @@ void main() {
 
 // the same surfaces once more, only while the room is a drawing: which way they face, how far they are, how much pen they carry
 export const inkVertex = HEAD + `in vec3 position; in vec2 nor; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uLo, uSpan; out vec3 vP, vN, vV;
+#ifdef AWAY
+in float unit; uniform int uAway;
+#endif
 void main() { vec2 e = nor * 2. - 1.; vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
-  vec4 w = modelMatrix * vec4(position * uSpan + uLo, 1.); vP = w.xyz; vN = mat3(viewMatrix) * mat3(modelMatrix) * n; vec4 v = viewMatrix * w; vV = v.xyz; gl_Position = projectionMatrix * v; }`;
+  vec4 w = modelMatrix * vec4(position * uSpan + uLo, 1.);
+#ifdef AWAY
+  { int k = int(unit * 255. + .5); if (k < 31 && ((uAway >> k) & 1) == 1) w.xyz = modelMatrix[3].xyz - vec3(0., 0., 500.); }
+#endif
+  vP = w.xyz; vN = mat3(viewMatrix) * mat3(modelMatrix) * n; vec4 v = viewMatrix * w; vV = v.xyz; gl_Position = projectionMatrix * v; }`;
 export const inkFragment = HEAD + COMMON + WAVE + `uniform vec3 cameraPosition; in vec3 vP, vN, vV; out vec4 o;
 void main() { float rim, real = remains(vP, cameraPosition, rim); vec3 n = normalize(vN); if (dot(n, vV) > 0.) n = -n; o = vec4(n.xy, -vV.z, (1. - real) * vPen); }`;
 

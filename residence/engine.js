@@ -50,7 +50,7 @@ export class Engine {
     const white = flat(255, 255, 255), grey = flat(128, 128, 200), one = new T.DataTexture(new Uint8Array(4 * 1).fill(255), 1, 1, T.RGBAFormat); one.needsUpdate = true;
     const u = (v) => ({ value: v });
     this.U = {
-      uRes: u(new T.Vector2(1, 1)), uTime: u(0), uSeed: u(0), uPaper: u(new V3(0.8, 0.76, 0.68)), uCode: u(new T.Vector2(24, 9.9)), uCodeMap: u(5.9), uPixel: u(0.001),
+      uRes: u(new T.Vector2(1, 1)), uTime: u(0), uSeed: u(0), uPaper: u(new V3(0.8, 0.76, 0.68)), uGround: u(0), uBig: u(1), uCode: u(new T.Vector2(24, 9.9)), uCodeMap: u(5.9), uPixel: u(0.001),
       uMirDay: u(white), uMirEve: u(white), uMirStudio: u(white), uMirLevels: u([0, 0.12, 0.25, 0.42, 0.62, 0.85]),
       uSunDepth: u(white), uSunTest: u(null), uSunMat: u(new T.Matrix4()), uSunDir: u(new V3()), uSunCol: u(new V3()), uSunK: u(new V4(24, 20, 0.0157, 0.012)),
       uKeyDepth: u(white), uKeyTest: u(null), uKeyMat: u(new T.Matrix4()), uKeyDir: u(new V3(0, 0, -1)), uKeyCol: u(new V3()), uKeyK: u(new V4(4, 8, 0.34, 0.012)), uTaps: u(10),
@@ -85,10 +85,9 @@ export class Engine {
     const step = (p) => p.then((x) => { progress(++done.n / total); return x; });
     U.uCode.value.set(info.light.k, info.light.scale); U.uCodeMap.value = info.light.flat; U.uMirLevels.value = info.rough;
     const lumOf = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; U.uRoomLum.value.set(lumOf(info.room_day[0]) * 0.8, lumOf(info.room_eve[0]) * 0.8);
-    const mirror = async (k) => { const m = await unpack(url(`mirror-${k}.bin`)), s = m.head.streams, l0 = s.l0, t = new T.DataTexture(m.l0, l0.w, l0.h, T.RGBFormat, T.UnsignedInt101111Type); t.mipmaps = Object.keys(s).sort().map((k) => ({ data: m[k], width: s[k].w, height: s[k].h }));
-      t.generateMipmaps = false; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t; };
+    const mirror = (k) => this.mirror(url(`mirror-${k}.bin`));
     this.photos = {}; this.maps = {};
-    const grade = step(get(url("grade.bin"), "arrayBuffer")).then((b) => { const t = new T.Data3DTexture(new Uint8Array(b), 32, 32, 32); t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.P.final.uniforms.uGrade.value = t; this.gradeData = new Uint8Array(b); this.setPaper(); });
+    const grade = step(this.film(url("grade.bin")));
     // the maps of the day come with the room; tiles, pictures and the evening follow while people already look
     const lm = (n, k) => picture(url(`${n}-${k}.webp`), { max: 4 }).then((t) => { this.maps[`${n}-${k}`] = t; });
     const first = [grade, step(mirror("day")).then((t) => { U.uMirDay.value = t; }), step(mirror("studio")).then((t) => { U.uMirStudio.value = t; }), step(lm("living-flat", "day")), step(lm("sides-flat", "day")), step(lm("piece-L1295", "day")), step(picture(url("view-day.webp"))).then((t) => { U.uViewDay.value = t; })];
@@ -98,6 +97,13 @@ export class Engine {
     this.later = this.loadRest(url, mirror, lm).catch((e) => console.warn("later files:", e));
     return this;
   }
+  /** What shiny things reflect: a view all round, blurred in steps. */
+  async mirror(file) {
+    const m = await unpack(file), s = m.head.streams, l0 = s.l0, t = new T.DataTexture(m.l0, l0.w, l0.h, T.RGBFormat, T.UnsignedInt101111Type); t.mipmaps = Object.keys(s).sort().map((k) => ({ data: m[k], width: s[k].w, height: s[k].h }));
+    t.generateMipmaps = false; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
+  }
+  /** Blender's film curve as a table of colours. */
+  async film(file) { const b = await get(file, "arrayBuffer"), t = new T.Data3DTexture(new Uint8Array(b), 32, 32, 32); t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.P.final.uniforms.uGrade.value = t; this.gradeData = new Uint8Array(b); this.setPaper(); }
   async loadRest(url, mirror, lm) {
     const U = this.U, jobs = [], soft = (p) => p.catch((e) => console.warn("a picture did not arrive:", e));
     for (const m of new Set(this.all().flatMap((o) => o.userData.mats || []))) {
@@ -130,7 +136,7 @@ export class Engine {
   geometry(b, names) {
     const A = (d, n, norm = true, k = n) => { const a = new T.InterleavedBuffer(d, k); return new T.InterleavedBufferAttribute(a, n, 0, norm); }, g = {};
     g.position = A(b.pos, 3, true, 4); if (b.nor) g.nor = A(b.nor, 2); if (b.uv) g.uv = A(b.uv, 2); if (b.luv) g.luv = A(b.luv, 2);
-    if (b[names[0]]) { g.day = A(b[names[0]], 3, true, 4); g.eve = A(b[names[1]], 3, true, 4); } if (b.open) g.open = A(b.open, 4);
+    if (b[names[0]]) { g.day = A(b[names[0]], 3, true, 4); g.eve = A(b[names[1]], 3, true, 4); } if (b.open) g.open = A(b.open, 4); if (b.unit) g.unit = A(b.unit, 1); if (b.own) g.own = A(b.own, 3, true, 4); if (b.tint) g.tint = A(b.tint, 4);
     return { g, index: new T.BufferAttribute(b.index, 1) };
   }
   build(b, body, piece, names = ["day", "eve"]) {
@@ -140,9 +146,9 @@ export class Engine {
     for (const run of runs) { let first = null; for (const r of piece || body === "blockers" ? [run] : this.parts(b, run, lo, span)) {
       const geo = new T.BufferGeometry(); for (const k in g) geo.setAttribute(k, g[k]); geo.setIndex(index); geo.setDrawRange(r.at, r.n);
       const c = r.lo.map((v, i) => (v + r.hi[i]) / 2); geo.boundingSphere = new T.Sphere(new V3(...c), hypot(...r.lo.map((v, i) => r.hi[i] - v)) / 2 + 0.02);
-      const m = first ? first.material : body === "blockers" ? this.plain() : this.surface(r.m, { lmap: !!g.luv, uv: !!g.uv, piece, floor: r.g === "floor" });
-      if (!first) { m.uniforms.uLo = { value: lo }; m.uniforms.uSpan = { value: span }; if (uvs && m.uniforms.uUv) m.uniforms.uUv.value.set(...uvs); }
-      const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.userData = { body, mat: r.m, group: r.g, mats: [m], depth: first?.userData.depth || this.depth(lo, span), ink: body === "blockers" ? null : first?.userData.ink || this.pen(lo, span, piece) }; o.renderOrder = m.transparent ? 9 : (piece ? 0 : /^(wall|ceiling)$/.test(r.g) ? 2 : r.g === "floor" ? 3 : 1) + (body.startsWith("sides") ? 4 : 0); // near things first, the neighbouring rooms last: what is hidden is not worked out
+      const m = first ? first.material : body === "blockers" ? this.plain() : this.surface(r.m, { lmap: !!g.luv, own: !!g.own, tint: !!g.tint, uv: !!g.uv && !(this.info.mats[r.m]?.t && !this.info.mats[r.m].u), piece, floor: r.g === "floor" });
+      if (!first) { m.uniforms.uLo = { value: lo }; m.uniforms.uSpan = { value: span }; if (uvs && m.uniforms.uUv) m.uniforms.uUv.value.set(...uvs); if (h.spread && m.uniforms.uSpreadAt) { const [x0, y0, x1, y1] = h.spread; m.uniforms.uSpreadAt.value.set(x0, y0, 1 / (x1 - x0), 1 / (y1 - y0)); } }
+      const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.userData = { body, mat: r.m, group: r.g, mats: [m], depth: first?.userData.depth || this.depth(lo, span, piece, !!g.tint), ink: body === "blockers" ? null : first?.userData.ink || this.pen(lo, span, piece, !!g.tint) }; o.renderOrder = m.transparent ? 9 : (piece ? 0 : /^(wall|ceiling)$/.test(r.g) ? 2 : r.g === "floor" ? 3 : 1) + (body.startsWith("sides") ? 4 : 0); // near things first, the neighbouring rooms last: what is hidden is not worked out
       out.push(o); first ??= o;
     } }
     return out;
@@ -161,9 +167,9 @@ export class Engine {
   addStatic(body, b) { for (const o of this.build(b, body)) { if (body === "blockers") { o.userData.only = "shadow"; o.visible = false; } this.statics.push(o); this.scene.add(o); } }
   addPiece(line, b) {
     const at = this.info.place[line], make = (id, names, m, twin) => {
-      const group = new T.Group(); group.matrixAutoUpdate = false; const piece = { uIn: { value: 0 }, uGlow: { value: 0 }, uHold: { value: 0 }, uBulb: { value: 0 }, uRigObj: { value: new T.Matrix4() }, uStageRot: { value: new T.Matrix3() } };
+      const group = new T.Group(); group.matrixAutoUpdate = false; const piece = { uIn: { value: 0 }, uGlow: { value: 0 }, uHold: { value: 0 }, uBulb: { value: 0 }, uWarm: { value: 0 }, uCome: { value: new V4(0, 1, 1, 0) }, uAway: { value: 0 }, uRigObj: { value: new T.Matrix4() }, uStageRot: { value: new T.Matrix3() } };
       const meshes = this.build(b, "piece-" + line, piece, names); for (const o of meshes) { group.add(o); o.userData.id = id; } this.scene.add(group);
-      const lo = b.head.runs.reduce((a, r) => a.map((v, i) => min(v, r.lo[i])), [9, 9, 9]), hi = b.head.runs.reduce((a, r) => a.map((v, i) => max(v, r.hi[i])), [-9, -9, -9]);
+      const lo = b.head.runs.reduce((a, r) => a.map((v, i) => min(v, r.lo[i])), [1e4, 1e4, 1e4]), hi = b.head.runs.reduce((a, r) => a.map((v, i) => max(v, r.hi[i])), [-1e4, -1e4, -1e4]);
       this.pieces.set(id, { id, line, twin, group, meshes, U: piece, home: m, turn: m.turn, pos: new V3(...m.at), lo, hi, floor: b.head.floor, hang: line.startsWith("L13"), rot: 0, under: null }); this.place(id);
     };
     make(line, ["day", "eve"], { at: at.at, turn: at.turn * rad });
@@ -178,20 +184,21 @@ export class Engine {
 
   /* ---- surfaces ---- */
   plain() { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: S.depthVertex, fragmentShader: S.depthFragment, uniforms: {} }); }
-  depth(lo, span) { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: S.depthVertex, fragmentShader: S.depthFragment, uniforms: { uLo: { value: lo }, uSpan: { value: span } }, side: T.DoubleSide }); }
-  pen(lo, span, piece) { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: this.D, vertexShader: S.inkVertex, fragmentShader: S.inkFragment, uniforms: { ...this.U, ...piece, uLo: { value: lo }, uSpan: { value: span } }, side: T.DoubleSide }); }
-  surface(name, { lmap, uv, piece, floor }) {
+  depth(lo, span, piece, away) { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: piece ? { PIECE: 1, ...(away ? { AWAY: 1 } : {}) } : {}, vertexShader: S.depthVertex, fragmentShader: S.depthFragment, uniforms: { uLo: { value: lo }, uSpan: { value: span }, ...(piece ? { uCome: piece.uCome, uAway: piece.uAway } : {}) }, side: T.DoubleSide }); }
+  pen(lo, span, piece, away) { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: away ? { ...this.D, AWAY: 1 } : this.D, vertexShader: S.inkVertex, fragmentShader: S.inkFragment, uniforms: { ...this.U, ...piece, uLo: { value: lo }, uSpan: { value: span } }, side: T.DoubleSide }); }
+  surface(name, { lmap, uv, piece, floor, own, tint }) {
     const m = this.info.mats[name] || { c: [0.8, 0.8, 0.8], r: 0.6 }, D = { ...this.D }, u = { ...this.U, uColor: { value: new V3(...m.c) }, uRough: { value: m.r }, uMetal: { value: m.m || 0 }, uCoat: { value: m.k || 0 }, uSheen: { value: m.s || 0 }, uSpec: { value: m.q ?? 0.5 }, uBias: { value: 0 } }, tag = {};
     if (lmap) { D.LMAP = 1; u.uLDay = { value: this.white }; u.uLEve = { value: this.white }; }
     if (uv) { D.UV = 1; u.uUv = { value: new V4(0, 0, 1, 1) }; }
-    if (piece) { D.PIECE = 1; Object.assign(u, piece); }
+    if (piece) { D.PIECE = 1; Object.assign(u, piece); if (own) D.OWN = 1; if (tint) D.TINT = 1; if (m.l) { D.SPREAD = 1; u.uSpread = { value: flat(120, 120, 176, false) }; u.uSpreadOwn = { value: flat(0, 0, 0, false) }; u.uSpreadAt = { value: new V4(0, 0, 1, 1) }; tag.spread = true; } }
     if (m.t) { D.TILE = 1; u.uTile = { value: flat(...m.c.map((c) => round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055))), true) }; u.uTileSize = { value: m.ts }; tag.tile = m.t; }
+    if (m.u) D.LAID = 1;
     if (m.p) { D.PHOTO = 1; u.uPhoto = { value: flat(120, 104, 84, true) }; tag.photo = m.p; if (m.p.startsWith("L13")) u.uColor.value.multiplyScalar(1.15); }
     if (m.w || m.x === "sheer") { D.WEAVE = 1; u.uWeaveSize = { value: /kalos/.test(name) ? 0.106 : 0.064 }; u.uWeaveK = { value: m.x === "sheer" ? 0.05 : 0.34 }; if (/kalos/.test(name)) { D.LINEN = 1; u.uLinen = { value: 0.8 }; } }
     if (m.f === "parquet") { D.PARQUET = 1; } if (floor) D.MIRRORFLOOR = 1;
     if (m.x) D[m.x.toUpperCase()] = 1;
-    const o = new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: D, vertexShader: S.vertex, fragmentShader: S.fragment, uniforms: u, side: T.DoubleSide, transparent: m.x === "sheer", depthWrite: m.x !== "sheer" });
-    if (m.x === "sheer") Object.assign(o, { blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
+    const o = new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: D, vertexShader: S.vertex, fragmentShader: S.fragment, uniforms: u, side: T.DoubleSide, transparent: m.x === "sheer" || m.x === "glass", depthWrite: m.x !== "sheer" && m.x !== "glass" });
+    if (o.transparent) Object.assign(o, { blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
     o.userData = tag; return o;
   }
 
@@ -266,18 +273,19 @@ export class Engine {
     if (this.lost || !this.main) return; const { gl, U, cam, P, Q } = this, still = !v.moved && !this.dirty; if (still && this.rested >= Q.rest) return false;
     this.rested = still ? this.rested + 1 : 0; this.dirty = false; this.frames++; U.uSeed.value = still ? this.rested % 64 : this.frames % 8; U.uTime.value = v.time || 0; gl.info.reset();
     // camera, with the eye point moved off centre so that the piece can stand beside the text
-    const asp = this.CW / this.CH, th = Math.tan((v.fov * rad) / 2), n = cam.near, j = still ? [halton(this.rested, 2) - 0.5, halton(this.rested, 3) - 0.5] : [0, 0], sx = (v.shift?.[0] || 0) - (j[0] * 2) / this.W, sy = (v.shift?.[1] || 0) - (j[1] * 2) / this.H, t = n * th, r = t * asp;
+    const asp = this.CW / this.CH, th = Math.tan((v.fov * rad) / 2), n = (cam.near = v.near || 0.06), j = still ? [halton(this.rested, 2) - 0.5, halton(this.rested, 3) - 0.5] : [0, 0], sx = (v.shift?.[0] || 0) - (j[0] * 2) / this.W, sy = (v.shift?.[1] || 0) - (j[1] * 2) / this.H, t = n * th, r = t * asp;
+    cam.far = v.far || 90; U.uGround.value = v.ground || 0; U.uBig.value = v.big || 1; U.uKeyK.value.w = 0.012 * (v.big || 1);
     cam.projectionMatrix.makePerspective(-r * (1 + sx), r * (1 - sx), t * (1 - sy), -t * (1 + sy), n, cam.far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     const m = cam.matrixWorld; m.lookAt(v.pos, v.look, cam.up).setPosition(v.pos); cam.matrixWorldInverse.copy(m).invert(); U.uUnproject.value.multiplyMatrices(m, cam.projectionMatrixInverse); U.uPixel.value = (2 * th) / this.H;
     // light
     U.uDay.value = v.day; U.uEve.value = v.eve * 1.75; /* the film is exposed longer in the evening */ this.sun(v.sun?.az ?? SUN.az, v.sun?.el ?? SUN.el, SUN.power * (v.sun?.k ?? v.day), v.sun?.color ?? SUN.color);
     U.uIvory.value = v.ivory || 0; U.uPage.value = v.page ?? 1; U.uInk.value = v.ink || 0; U.uRim.value = v.rim ?? 2.2; U.uDim.value = v.dim ?? 1; for (let i = 0; i < 2; i++) { const w = v.waves?.[i]; U.uWaveK.value[i].set(w?.width ?? 0.3, w ? 1 : 0, w?.side ?? 1); if (w) U.uWave.value[i].set(w.at.x, w.at.y, w.at.z, w.r); }
-    this.studio(v); const room = !(v.ivory >= 1 && (v.ink || 0) < 0.004 && v.gone); this.room = room; this.parting = !!v.waves?.[0]; { const p = v.pos, c = U.uCut.value; U.uNear.value = this.parting ? min(1.3, max(0, v.waves[0].r)) : 0; if (!this.parting) c.set(0, 0, 0, -1); else if (p.z > 3.62) c.set(0, 0, 1, -3.55); else if (p.x < ROOM.lo[0] + 0.06) c.set(-1, 0, 0, ROOM.lo[0] + 0.1); else if (p.x > ROOM.hi[0] - 0.06) c.set(1, 0, 0, 0.1 - ROOM.hi[0]); else if (p.y < 0.42) c.set(0, -1, 0, 0.5); else if (p.y > ROOM.hi[1] - 0.06) c.set(0, 1, 0, 0.1 - ROOM.hi[1]); else c.set(0, 0, 0, -1); this.over = this.parting && p.z > 3.62 && v.waves[0].r > 3.6; if (this.over) U.uBound.value.set(ROOM.lo[0] - 0.04, ROOM.hi[0] + 0.04, ROOM.lo[1] - 0.04, ROOM.hi[1] + 0.04); else U.uBound.value.set(-1e3, 1e3, -1e3, 1e3); }
+    this.studio(v); const room = !(v.ivory >= 1 && (v.ink || 0) < 0.004 && v.gone); this.room = room; this.parting = !!v.waves?.[0]; { const p = v.pos, c = U.uCut.value; U.uNear.value = this.parting ? min(1.3, max(0, v.waves[0].r)) : 0; if (!this.parting || this.free) c.set(0, 0, 0, -1); else if (p.z > 3.62) c.set(0, 0, 1, -3.55); else if (p.x < ROOM.lo[0] + 0.06) c.set(-1, 0, 0, ROOM.lo[0] + 0.1); else if (p.x > ROOM.hi[0] - 0.06) c.set(1, 0, 0, 0.1 - ROOM.hi[0]); else if (p.y < 0.42) c.set(0, -1, 0, 0.5); else if (p.y > ROOM.hi[1] - 0.06) c.set(0, 1, 0, 0.1 - ROOM.hi[1]); else c.set(0, 0, 0, -1); this.over = !this.free && this.parting && p.z > 3.62 && v.waves[0].r > 3.6; if (this.over) U.uBound.value.set(ROOM.lo[0] - 0.04, ROOM.hi[0] + 0.04, ROOM.lo[1] - 0.04, ROOM.hi[1] + 0.04); else U.uBound.value.set(-1e3, 1e3, -1e3, 1e3); }
     this.rooms(room); this.back.renderOrder = room ? 8 : -5;
     for (const [id, p] of this.pieces) { p.group.visible = v.shown ? v.shown(id) : true; }
     // what the floor mirrors
     const glossy = this.glass && (v.gloss ?? 1) > 0; U.uGlossy.value = 0; U.uGlass.value = this.clear; // never read a picture while drawing into it
-    if (glossy) { const M = new T.Matrix4().makeScale(1, 1, -1), keep = cam.matrixWorldInverse.clone(), pos = v.pos.clone(); cam.matrixWorldInverse.multiply(M); m.setPosition(pos.x, pos.y, -pos.z); U.uFlip.value = 1;
+    if (glossy) { const M = new T.Matrix4().makeScale(1, 1, -1).setPosition(0, 0, 2 * U.uGround.value), keep = cam.matrixWorldInverse.clone(), pos = v.pos.clone(); cam.matrixWorldInverse.multiply(M); m.setPosition(pos.x, pos.y, 2 * U.uGround.value - pos.z); U.uFlip.value = 1;
       const back = U.uUnproject.value.clone(); U.uUnproject.value.premultiply(M); const res = U.uRes.value.clone(); U.uRes.value.set(this.glass.width, this.glass.height); this.back.visible = room; this.rooms(room); const cut = []; for (const o of this.all()) if (o.visible && (o.userData.group === "floor" || o.userData.group === "rug" || o.userData.body === "piece-L1295")) { o.visible = false; cut.push(o); }
       gl.setRenderTarget(this.glass); gl.setClearColor(0, 0); gl.clear(true, true, false); gl.render(this.scene, cam); for (const o of cut) o.visible = true; this.back.visible = true; cam.matrixWorldInverse.copy(keep); m.setPosition(pos); this.rooms(room); U.uFlip.value = 0; U.uUnproject.value.copy(back); U.uRes.value.copy(res); U.uGlass.value = this.glass.texture; U.uGlossy.value = v.gloss ?? 1; }
     gl.setRenderTarget(this.main); gl.setClearColor(0, 1); gl.clear(true, true, false); gl.render(this.scene, cam);
@@ -308,16 +316,19 @@ export class Engine {
     const U = this.U, s = v.stage, info = this.info.studio, h = s?.heading ?? 0, H = [cos(h), sin(h)]; U.uStageDir.value.set(H[0], H[1], 1, s?.arch ?? 0); if (s?.shape) U.uArch.value.set(...s.shape);
     const k = info.key, dir = new V3(k[1][1], k[2][1], k[3][1]).normalize(), W = (x, y, z) => new V3(x * H[1] + y * H[0], -x * H[0] + y * H[1], z), kd = W(dir.x, dir.y, dir.z).negate(); U.uKeyDir.value.copy(kd);
     let main = null; for (const [id, p] of this.pieces) {
-      const inn = v.lit?.[id] || 0; p.U.uIn.value = inn; p.U.uHold.value = v.hold?.[id] || 0; p.U.uBulb.value = max(v.eve, inn * (s?.bulb || 0)); p.U.uGlow.value = v.glowing?.[id] || 0; if (inn > 0 && (!main || inn > (v.lit[main.id] || 0))) main = p;
+      const inn = v.lit?.[id] || 0; p.U.uIn.value = inn; if (v.come) { const c = v.come[id]; if (c) p.U.uCome.value.set(c.how, c.t, c.size ?? hypot(...p.hi.map((x, i) => x - p.lo[i])) / 2, c.down ? 1 : 0); else p.U.uCome.value.y = 1; } p.U.uHold.value = v.hold?.[id] || 0; p.U.uBulb.value = max(v.eve, inn * (v.bulbs?.[id] ?? (s?.bulb || 0))); p.U.uGlow.value = v.glowing?.[id] || 0; p.U.uWarm.value = v.warm?.[id] || 0; if (inn > 0 && (v.main ? id === v.main : !main || inn > (v.lit[main.id] || 0))) main = p;
       if (inn > 0) { const c = cos(p.turn), q = sin(p.turn), e = p.U.uRigObj.value.elements, lift = (s?.lift ?? 1) * 0.72; for (let ch = 0; ch < 3; ch++) { const w = W(info.rest[1][ch], info.rest[2][ch], info.rest[3][ch]); e[ch] = info.rest[0][ch] * lift; e[4 + ch] = (w.x * c + w.y * q) * lift; e[8 + ch] = (-w.x * q + w.y * c) * lift; e[12 + ch] = w.z * lift; } }
     }
     const on = main ? v.lit[main.id] : 0, kc = (s?.key ?? 1) * on; U.uKeyCol.value.set(...info.key[0]).multiplyScalar(kc * (s?.power ?? 3.5)); U.uHero.value.w = 0;
-    U.uLamp.value.w = 0; if (main && s?.bulb) U.uLamp.value.set(main.pos.x, main.pos.y, main.pos.z + main.hi[2] - 0.075, s.bulb * v.lit[main.id] * (v.hold?.[main.id] ?? 1));
+    U.uLamp.value.w = 0; if (main && s?.bulb) U.uLamp.value.set(main.pos.x, main.pos.y, main.pos.z + main.hi[2] - 0.075, s.bulb * (s.pool ?? 1) * v.lit[main.id] * (v.hold?.[main.id] ?? 1));
     if (!main) { U.uUnderK.value.w = 0; U.uHang.value.w = 0; U.uStage.value.w = 0; return; }
     { const lo = main.lo, hi = main.hi, c = new V3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2).applyMatrix4(main.group.matrixWorld); U.uHero.value.set(c.x, c.y, c.z, hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2); U.uHang.value.set((hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2, max(0.01, main.hang ? hi[1] : 0), main.hang ? 1 : 0); }
     U.uStage.value.set(main.pos.x, main.pos.y, main.pos.z, on * (v.hold?.[main.id] ?? 1)); U.uUnder.value = main.under || this.white; U.uUnderK.value.set(main.floor || 1, cos(main.turn), sin(main.turn), main.under && !main.hang ? (v.hold?.[main.id] ?? 1) : 0);
-    if (kc > 0) { const box = [], r = hypot(max(-main.lo[0], main.hi[0]), max(-main.lo[1], main.hi[1])) + 0.05, z0 = main.pos.z + min(0, main.lo[2]), z1 = main.pos.z + main.hi[2]; for (const x of [-r, r]) for (const y of [-r, r]) for (const z of [z0, z1]) box.push(new V3(main.pos.x + x, main.pos.y + y, z));
-      const kmap = this.lightCamera(kd, box, this.keyMap, "key", U.uKeyK.value, 0.4); this.drawDepth(this.keyMap, kmap, (o) => o.parent === main.group && !/glow/.test(o.userData.mat)); }
+    if (kc > 0) { const box = [], cast = (v.cast || [main.id]).map((i) => this.pieces.get(i)).filter(Boolean), ids = new Set(cast.map((q) => q.id));
+      // nothing that throws a shadow has moved and the lamp stands where it stood: the shadow of the last picture still holds
+      if (v.cast) { const sig = [kd.x, kd.y, kd.z].map((x) => x.toFixed(3)).join() + cast.map((q) => `|${q.id} ${q.pos.x.toFixed(3)} ${q.pos.y.toFixed(3)} ${q.pos.z.toFixed(3)} ${q.turn.toFixed(3)} ${q.U.uCome.value.y.toFixed(2)} ${q.U.uAway.value}`).join(""); if (sig === this.keySig && this.keyOf === this.keyMap) return; this.keySig = sig; this.keyOf = this.keyMap; } else this.keySig = null;
+      for (const q of cast) { if (q.still) { for (const x of [q.lo[0], q.hi[0]]) for (const y of [q.lo[1], q.hi[1]]) for (const z of [q.lo[2], q.hi[2]]) box.push(new V3(q.pos.x + x, q.pos.y + y, q.pos.z + z)); continue; } const r = hypot(max(-q.lo[0], q.hi[0]), max(-q.lo[1], q.hi[1])) + 0.05, z0 = q.pos.z + min(0, q.lo[2]), z1 = q.pos.z + q.hi[2]; for (const x of [-r, r]) for (const y of [-r, r]) for (const z of [z0, z1]) box.push(new V3(q.pos.x + x, q.pos.y + y, z)); }
+      const kmap = this.lightCamera(kd, box, this.keyMap, "key", U.uKeyK.value, 0.4); this.drawDepth(this.keyMap, kmap, (o) => ids.has(o.userData.id) && !/glow/.test(o.userData.mat)); }
   }
 }
 export function halton(i, b) { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }

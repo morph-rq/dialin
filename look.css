@@ -1,0 +1,19 @@
+/* The three looks, for the pages they share */
+:root,[data-look=model]{--sheet:#ebe5da;--ink:#25221d;--soft:#665d4f;--line:#b9ad98;--paper:#f7f3ec;--accent:#86642f;--bad:#96301f;--display:"Commissioner",sans-serif;--text:"Commissioner",sans-serif;--thin:300;--cut:"FLAR" 100,"VOLM" 60}
+[data-look=evening]{--sheet:#15120f;--ink:#f1e9da;--soft:#b3a78f;--line:#5a4e3d;--paper:#221c16;--accent:#d9b36c;--bad:#f0a084;--display:"Literata",serif;--text:"Golos Text",sans-serif;--thin:300;--cut:normal;color-scheme:dark}
+[data-look=section]{--sheet:#e9e4da;--ink:#2b2823;--soft:#6b6558;--line:#b5ad9d;--paper:#f3efe7;--accent:#8c6a34;--bad:#96301f;--display:"Geologica",sans-serif;--text:"Geologica",sans-serif;--thin:200;--cut:normal}
+body{-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-variation-settings:var(--cut)}
+header .logo{display:flex;align-items:center;gap:14px;margin-right:auto}
+header .logo img{display:block}
+header nav{display:flex;gap:clamp(14px,2vw,32px)}
+header nav a{text-decoration:none;padding:12px 0}
+header nav a:hover,header nav [aria-current]{text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:1.5px}
+header .tools{display:flex;gap:6px}
+header .tools button{padding:12px 6px;color:var(--soft)}
+header .tools [aria-pressed=true]{color:var(--ink)}
+header .tools button,header .kept{padding:12px 6px;min-width:44px}
+header .tools{align-items:center}
+header .kept{text-decoration:none;margin-left:12px;white-space:nowrap}
+header .kept b{font-weight:500;color:var(--accent)}
+@media (max-width:760px){header .logo img:first-child{width:27px;height:38px}header .logo img:last-child{width:92px;height:30px}header .kept{margin-left:0}}

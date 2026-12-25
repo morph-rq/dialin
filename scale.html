@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dialin, ковёр в масштабе</title>
+<link rel="preload" href="demo/lib/cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="demo/lib/fonts.css">
+<link rel="icon" href="logo/mark-gold.svg">
+<link rel="stylesheet" href="look.css">
+<style>
+:root{--gut:clamp(1.2rem,4vw,4rem)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sheet);color:var(--ink);font:400 1rem/1.45 var(--text);display:grid;grid-template:auto 1fr auto auto/minmax(0,1fr) 24rem;min-height:100dvh}
+button,a,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+h1,h2,p,dl,dd,ul,fieldset,legend{margin:0;padding:0}ul{list-style:none}fieldset{border:0;min-width:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{grid-column:1/-1;display:flex;align-items:center;gap:clamp(14px,3vw,48px);padding:0 var(--gut);height:72px}
+.plan{position:relative;min-height:0;min-width:0;overflow:hidden}
+.plan svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;user-select:none}
+.wall{fill:url(#hatch);stroke:var(--ink);stroke-width:2.2}
+.floor{fill:var(--paper)}
+.furn{cursor:grab}
+.furn rect,.furn ellipse{fill:color-mix(in srgb,var(--paper) 84%,transparent);stroke:var(--ink);stroke-width:1.7}
+.furn .inner{fill:none;stroke-width:1.1}
+.furn text{font-size:calc(13px*var(--u,1));fill:var(--ink)}
+.rug{cursor:grab}.rug:focus-visible{outline:none}.rug:focus-visible .edge{stroke:var(--accent);stroke-width:4}
+.rug .edge{fill:none;stroke:color-mix(in srgb,var(--ink) 40%,transparent);stroke-width:1}
+.rug.bad .edge{stroke:var(--bad);stroke-width:4}
+.dim line,.dim path{stroke:var(--ink);stroke-width:1.2;fill:none}
+.dim text{font-size:calc(14px*var(--u,1));font-weight:400;fill:var(--ink);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--halo,var(--paper));stroke-width:calc(5px*var(--u,1));stroke-linejoin:round}
+.dim.size text{--halo:var(--sheet);font-size:calc(16px*var(--u,1))}
+.dim.none{display:none}
+.grip{cursor:ew-resize}.grip.y{cursor:ns-resize}
+.grip rect{fill:transparent}.grip path{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.grip:focus-visible{outline:none}.grip:focus-visible path{stroke-width:9}
+aside{display:flex;flex-direction:column;gap:clamp(.8rem,2vh,1.5rem);padding:clamp(.6rem,2vh,2rem) var(--gut) 1rem 0;min-width:0}
+h1{font:var(--thin) clamp(2rem,2.6vw,2.6rem)/1.1 var(--display);letter-spacing:-.015em;text-wrap:balance}
+.lead{color:var(--soft);max-width:22rem}
+.sizes{display:flex;gap:1rem}
+.sizes label{display:block;flex:1;color:var(--soft);font-size:.92rem}
+.sizes input{display:block;width:100%;margin-top:.25rem;border:0;border-bottom:1px solid var(--ink);background:none;padding:.3rem 0;font-size:1.5rem;font-weight:300;border-radius:0;color:var(--ink)}
+.kinds{display:flex;gap:0;border:1px solid var(--ink)}
+.kinds label{flex:1;text-align:center;position:relative}
+.kinds label+label{border-left:1px solid var(--ink)}
+.kinds input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.kinds span{display:block;padding:.6rem .2rem}
+.kinds input:checked+span{background:var(--ink);color:var(--paper)}
+.kinds input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.stamp{margin-top:auto;border:2px solid var(--ink);background:var(--paper)}
+.stamp dl{display:grid;grid-template-columns:1fr 1fr}
+.stamp dl>div{padding:.5rem .8rem;border-top:1px solid var(--ink)}
+.stamp dl>div:nth-child(odd){border-right:1px solid var(--ink)}
+.stamp dt{font-size:.8rem;color:var(--soft)}.stamp dd{margin:0}
+.stamp .head{padding:.7rem .8rem}
+.stamp h2{font:400 1.2rem/1.3 var(--display)}
+.stamp .price{font-size:1.6rem;font-weight:300;white-space:nowrap}
+.fit{padding:.7rem .8rem;border-top:1px solid var(--ink);min-height:4.4rem}
+.fit.bad{color:var(--bad)}
+.acts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink)}
+.acts>*{padding:.8rem;text-align:center;text-decoration:none;min-height:3rem}
+.acts>*+*{border-left:1px solid var(--ink)}
+.acts .main{background:var(--ink);color:var(--paper);grid-column:1/-1;border:0}
+.acts button:first-of-type{border-left:0}
+.acts>*:hover{text-decoration:underline;text-underline-offset:.3em}
+.tray{grid-column:1;display:flex;align-items:flex-end;gap:1.6rem;overflow-x:auto;padding:.6rem var(--gut) .7rem;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.tray li{flex:none}
+.tray button{display:block}
+.tray img{display:block;width:calc(var(--w)*1.12rem);height:calc(var(--l)*1.12rem);min-width:0;outline:0 solid var(--accent);transition:outline-width .15s}
+.tray [aria-pressed=true] img{outline:3px solid var(--accent);outline-offset:3px}
+.tray span{display:block;margin-top:.55rem;font-size:.86rem;white-space:nowrap}
+.tray .no img{opacity:.35}.tray .no span{color:var(--bad)}
+.note{grid-column:1/-1;padding:.3rem var(--gut) .9rem;font-size:.84rem;color:var(--soft);max-width:70rem}
+@media (max-width:900px){
+  body{display:flex;flex-direction:column}.plan{order:1;flex:none}.tray{order:2}aside{order:3}.note{order:4}
+  header{height:64px}
+  aside{padding:1.4rem var(--gut)}
+  .intro{padding:1.3rem var(--gut) .4rem}
+  .plan{height:min(62svh,92vw)}
+  h1{font-size:1.9rem}
+}
+@media (min-width:901px){.plan{grid-row:2;grid-column:1}aside{grid-row:2/4;grid-column:2}.intro{position:static}}
+</style>
+<script>window.arriving="PageRevealEvent"in window?new Promise(k=>{setTimeout(k,1500);addEventListener("pagereveal",e=>{e.viewTransition?e.viewTransition.finished.then(k,k):k()},{once:true})}):0;window.again=e=>{if(!navigator.serviceWorker?.controller||!(e&&(e.lost||/import|module|fetch|load failed|network/i.test(e.message||""))))return false;try{const t=+sessionStorage.getItem("dialin-again")||0;if(Date.now()-t<6e4)return false;sessionStorage.setItem("dialin-again",Date.now())}catch{return false}location.reload();return true}</script>
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="demo/icon-180.png"><link rel="manifest" href="demo/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin">
+</head>
+<body>
+<header></header>
+<div class="plan"><svg id="plan" role="group" data-ru-label="План комнаты с ковром" data-en-label="Room plan with a carpet">
+  <defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" style="fill:var(--sheet)"/><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--ink)" stroke-width="2.4"/></pattern></defs>
+  <g id="room"></g><g id="rug" class="rug" tabindex="0" role="button" data-ru-label="Ковёр. Стрелки двигают на 10 см, R поворачивает." data-en-label="Carpet. Arrow keys move it by 10 cm, R turns it."></g><g id="furn"></g><g id="dims" pointer-events="none"></g>
+  <g id="gx" class="grip" tabindex="0" role="slider" data-ru-label="Ширина комнаты" data-en-label="Room width"><rect width="44" height="120" x="-22" y="-60"/><path d="M0-26V26"/></g>
+  <g id="gy" class="grip y" tabindex="0" role="slider" data-ru-label="Длина комнаты" data-en-label="Room length"><rect width="120" height="44" x="-60" y="-22"/><path d="M-26 0H26"/></g>
+</svg></div>
+<aside>
+  <div class="intro" style="padding:0"><h1 data-ru="Ковёр в вашей комнате, в масштабе" data-en="The carpet in your room, to scale"></h1></div>
+  <p class="lead" data-ru="Задайте размер комнаты или потяните за метки на стенах. Ковёр и мебель можно двигать." data-en="Set the size of your room, or pull the marks on the walls. The carpet and furniture can be moved."></p>
+  <div class="sizes"><label><span data-ru="Ширина, м" data-en="Width, m"></span><input id="w" type="number" inputmode="decimal" min="2.5" max="14" step="0.1"></label><label><span data-ru="Длина, м" data-en="Length, m"></span><input id="l" type="number" inputmode="decimal" min="2.5" max="12" step="0.1"></label></div>
+  <fieldset class="kinds" data-ru-label="Мебель" data-en-label="Furniture"><label><input type="radio" name="k" value="living" checked><span data-ru="Гостиная" data-en="Living"></span></label><label><input type="radio" name="k" value="dining"><span data-ru="Столовая" data-en="Dining"></span></label><label><input type="radio" name="k" value="study"><span data-ru="Кабинет" data-en="Study"></span></label></fieldset>
+  <div class="stamp" aria-live="polite"><div class="head"><h2 id="name"></h2><span class="price" id="price"></span></div>
+    <dl><div><dt data-ru="Размер" data-en="Size"></dt><dd id="size"></dd></div><div><dt data-ru="Материал" data-en="Material"></dt><dd id="made"></dd></div><div><dt data-ru="Артикул" data-en="Reference"></dt><dd id="ref"></dd></div><div><dt data-ru="Наличие" data-en="Availability"></dt><dd data-ru="1, единственный" data-en="1, the only one"></dd></div></dl>
+    <p class="fit" id="fit"></p>
+    <div class="acts"><button id="turn" data-ru="Повернуть" data-en="Turn"></button><button id="save"></button><a class="main" id="ask" target="_blank" rel="noopener" data-ru="Спросить о ковре в WhatsApp" data-en="Ask about it on WhatsApp"></a></div></div>
+</aside>
+<ul class="tray" data-ru-label="Ковры в наличии, все в одном масштабе" data-en-label="Carpets in stock, all at one scale"></ul>
+<p class="note" data-ru="Здесь 8 ковров из 44, которые есть в салоне: у них есть подробные снимки. Цены предварительные, по курсу на 2 ноября 2026 года." data-en="These are 8 of the 44 carpets in the showroom, the ones with detailed photographs. Prices are provisional, at the exchange rate of 2 November 2026."></p>
+<script src="data.js"></script><script src="kit.js"></script><script src="menu.js"></script><script src="look.js" data-page="scale"></script>
+<script>
+const $ = (s) => document.querySelector(s), NS = 'http://www.w3.org/2000/svg', { money, num } = KIT, WALL = 24, M = 72;
+const svg = (tag, a = {}, text) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; return n; };
+const m = (cm) => num(cm / 100, 2) + '\u00a0' + LOOK.say('м', 'm'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// Outlines use the sizes stated in the showroom list, in centimetres
+const FURN = {
+  living: [{ n: LOOK.say('Диван Medea 0483', 'Medea sofa 0483'), w: 280, l: 125, at: (W, L) => [W / 2, 125 / 2 + 12], back: 1 }, { n: LOOK.say('Кресло B&B Italia GPA', 'B&B Italia GPA armchair'), w: 80, l: 70, at: (W, L) => [W - 90, L - 110] }, { n: 'Fat-Fat', w: 92, l: 92, round: 1, at: (W, L) => [W / 2, L / 2 + 25] }],
+  dining: [{ n: LOOK.say('Стол, арт. 4000', 'Table, ref. 4000'), w: 408, l: 112, at: (W, L) => [W / 2, L / 2] }],
+  study: [{ n: LOOK.say('Письменный стол 9SMSCR', 'Desk 9SMSCR'), w: 180, l: 65, at: (W, L) => [W / 2, L / 2 - 20] }, { n: LOOK.say('Кресло Theo', 'Theo armchair'), w: 68, l: 70, at: (W, L) => [W / 2, L / 2 + 65] }],
+};
+const S = { W: 760, L: 560, rug: KIT.D.rugs.find((r) => r.id === 'rug11'), x: 380, y: 280, turned: true, kind: 'living', furn: [] };
+const rw = () => (S.turned ? S.rug.l : S.rug.w) * 100, rl = () => (S.turned ? S.rug.w : S.rug.l) * 100;
+let box = null;
+
+function view() { // keep the whole room in sight; the scale only changes between drags
+  const el = $('.plan'), a = el.clientWidth / el.clientHeight; let w = S.W + 2 * (WALL + M), h = S.L + 2 * (WALL + M);
+  if (w / h < a) w = h * a; else h = w / a;
+  box = [S.W / 2 - w / 2, S.L / 2 - h / 2, w, h]; $('#plan').setAttribute('viewBox', box.join(' '));
+  const u = box[2] / el.clientWidth; $('#plan').style.setProperty('--u', u); if (S.small !== u > 1.5) { S.small = u > 1.5; draw(); }
+}
+function dim(x1, y1, x2, y2, label, cls = '', dx = 0, dy = 0) {
+  const g = svg('g', { class: 'dim ' + cls }), t = 7;
+  g.append(svg('line', { x1, y1, x2, y2 }), svg('path', { d: `M${x1 - t} ${y1 + t}L${x1 + t} ${y1 - t}M${x2 - t} ${y2 + t}L${x2 + t} ${y2 - t}` }), svg('text', cls && x1 === x2 ? { transform: `translate(${x1} ${(y1 + y2) / 2}) rotate(-90)` } : { x: (x1 + x2) / 2 + dx, y: (y1 + y2) / 2 + dy }, label));
+  return g;
+}
+function draw() {
+  const { W, L } = S, w = rw(), l = rl(), x0 = S.x - w / 2, y0 = S.y - l / 2, x1 = x0 + w, y1 = y0 + l, bad = x0 < -1 || y0 < -1 || x1 > W + 1 || y1 > L + 1;
+  $('#room').replaceChildren(svg('path', { class: 'wall', 'fill-rule': 'evenodd', d: `M${-WALL} ${-WALL}H${W + WALL}V${L + WALL}H${-WALL}ZM0 0H${W}V${L}H0Z` }), svg('rect', { class: 'floor', width: W, height: L }));
+  // Window above, door below: drawing conventions only
+  const wx = W / 2 - 90; $('#room').append(svg('rect', { x: wx, y: -WALL, width: 180, height: WALL, fill: 'var(--paper)', stroke: 'var(--ink)', 'stroke-width': 1.6 }), svg('line', { x1: wx, x2: wx + 180, y1: -WALL / 2, y2: -WALL / 2, stroke: 'var(--ink)', 'stroke-width': 1.2 }),
+    svg('rect', { x: 40, y: L - .5, width: 90, height: WALL + 1.5, fill: 'var(--sheet)' }), svg('path', { d: `M40 ${L}V${L - 90}A90 90 0 0 1 130 ${L}`, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.2 }));
+  const g = $('#rug'); g.classList.toggle('bad', bad);
+  const W0 = S.rug.w * 100, L0 = S.rug.l * 100;
+  let im = g.querySelector('image'); if (!im) { g.append(im = svg('image', { preserveAspectRatio: 'none' }), svg('rect', { class: 'edge' })); }
+  if (im.getAttribute('href') !== `img/${S.rug.id}.webp`) im.setAttribute('href', `img/${S.rug.id}.webp`);
+  for (const n of g.children) { n.setAttribute('width', W0); n.setAttribute('height', L0); n.setAttribute('x', -W0 / 2); n.setAttribute('y', -L0 / 2); }
+  g.setAttribute('transform', `translate(${S.x} ${S.y}) rotate(${S.turned ? 90 : 0})`);
+  $('#furn').replaceChildren(...S.furn.map((f, i) => {
+    const n = svg('g', { class: 'furn', 'data-i': i, transform: `translate(${f.x} ${f.y})` });
+    n.append(f.round ? svg('ellipse', { rx: f.w / 2, ry: f.l / 2 }) : svg('rect', { x: -f.w / 2, y: -f.l / 2, width: f.w, height: f.l }));
+    if (f.back) n.append(svg('path', { class: 'inner', d: `M${-f.w / 2 + 26} ${f.l / 2}V${-f.l / 2 + 30}H${f.w / 2 - 26}V${f.l / 2}`, stroke: 'var(--ink)' }));
+    const words = S.small ? (f.w > 120 ? [`${f.w} × ${f.l}`] : []) : f.w > 120 ? [`${f.n}, ${f.w} × ${f.l}`] : f.n.includes('B&B') ? ['B&B Italia', 'GPA'] : f.n.split(' ');
+    words.forEach((t, k) => n.append(svg('text', { 'text-anchor': 'middle', y: (f.back ? 14 : 4) + (k - (words.length - 1) / 2) * 13 * (box[2] / $('.plan').clientWidth) }, t)));
+    return n;
+  }));
+  const cx = clamp(S.x + w * .42, 20, W - 20), cy = clamp(S.y + l * .3, 20, L - 20), gap = [[0, x0, 'x'], [x1, W, 'x'], [0, y0, 'y'], [y1, L, 'y']];
+  $('#dims').replaceChildren(dim(0, L + WALL + 42, W, L + WALL + 42, m(W), 'size'), dim(W + WALL + 42, 0, W + WALL + 42, L, m(L), 'size'),
+    ...gap.filter(([a, b]) => b - a > 14).map(([a, b, d]) => d === 'x' ? dim(a, cy, b, cy, m(b - a), '', 0, -14) : dim(cx, a, cx, b, m(b - a), '', 0, 0)));
+  $('#gx').setAttribute('transform', `translate(${W + WALL / 2} ${L / 2})`); $('#gy').setAttribute('transform', `translate(${W / 2} ${L + WALL / 2})`);
+  $('#gx').setAttribute('aria-valuenow', W / 100); $('#gy').setAttribute('aria-valuenow', L / 100);
+  for (const [id, v] of [['#w', W], ['#l', L]]) if (document.activeElement !== $(id)) $(id).value = (v / 100).toFixed(1);
+  const free = Math.min(x0, y0, W - x1, L - y1), fits = (r) => (r.l * 100 <= W && r.w * 100 <= L) || (r.w * 100 <= W && r.l * 100 <= L);
+  $('#fit').classList.toggle('bad', bad);
+  $('#fit').textContent = !fits(S.rug) ? LOOK.say('В эту комнату ковёр не войдёт. Выберите меньший в ряду внизу.', 'This carpet is too large for the room. Choose a smaller one from the row below.') : bad ? LOOK.say('Ковёр заходит за стену. Сдвиньте его или поверните.', 'The carpet runs into the wall. Move it or turn it.') : free < 15 ? LOOK.say('Ковёр лежит почти от стены до стены.', 'The carpet lies almost wall to wall.') : LOOK.say(`Самый узкий просвет до стены ${m(free)}.`, `The narrowest gap to a wall is ${m(free)}.`);
+  document.querySelectorAll('.tray li').forEach((li) => { const r = KIT.D.rugs.find((q) => q.id === li.dataset.id), ok = fits(r); li.className = ok ? '' : 'no'; li.querySelector('button').setAttribute('aria-pressed', String(r === S.rug)); li.querySelector('span').textContent = KIT.metres(r) + (ok ? '' : LOOK.say(', не войдёт', ', too large')); });
+  $('#ask').href = KIT.wa(LOOK.say(`Здравствуйте! Интересует ковёр ${KIT.metres(S.rug)}, арт. ${S.rug.a}. Комната ${m(W)} × ${m(L)}.`, `Hello! I am interested in the carpet ${KIT.metres(S.rug)}, ref. ${S.rug.a}. My room is ${m(W)} × ${m(L)}.`));
+}
+function label() {
+  const x = KIT.item(S.rug.id); $('#name').textContent = LOOK.say('Персидский ковёр', 'Persian carpet'); $('#price').textContent = money(x.p); $('#size').textContent = x.size; $('#made').textContent = x.made; $('#ref').textContent = x.a;
+  $('#save').textContent = LOOK.has(S.rug.line) ? LOOK.say('Убрать из подборки', 'Remove') : LOOK.say('В подборку', 'Keep');
+}
+function choose(r) { S.rug = r; if (rw() > S.W || rl() > S.L) S.turned = !S.turned; S.x = S.W / 2; S.y = S.L / 2; label(); draw(); }
+function furnish() { S.furn = FURN[S.kind].map((f) => { const [x, y] = f.at(S.W, S.L); return { ...f, x, y }; }); }
+function resize(W, L) { W = clamp(Math.round(W / 10) * 10, 250, 1400); L = clamp(Math.round(L / 10) * 10, 250, 1200); S.x += (W - S.W) / 2; S.y += (L - S.L) / 2; S.W = W; S.L = L; furnish(); draw(); }
+
+$('.tray').append(...[...KIT.D.rugs].sort((a, b) => b.l * b.w - a.l * a.w).map((r) => { const li = KIT.el('li', { 'data-id': r.id }, KIT.el('button', { onclick: () => choose(r) }, KIT.el('img', { loading: 'lazy', src: `img/${r.id}-s.webp`, alt: `${LOOK.say('Ковёр', 'Carpet')} ${KIT.metres(r)}`, style: `--w:${r.w};--l:${r.l}` }), KIT.el('span'))); return li; }));
+const point = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('#plan').getScreenCTM().inverse()); return [p.x, p.y]; };
+let drag = null;
+$('#plan').addEventListener('pointerdown', (e) => {
+  const f = e.target.closest('.furn'), what = f ? S.furn[f.dataset.i] : e.target.closest('#rug') ? S : e.target.closest('#gx') ? 'x' : e.target.closest('#gy') ? 'y' : null; if (!what) return;
+  const [x, y] = point(e); drag = { what, dx: x - (what.x ?? 0), dy: y - (what.y ?? 0) }; $('#plan').setPointerCapture(e.pointerId); e.preventDefault();
+});
+$('#plan').addEventListener('pointermove', (e) => {
+  if (!drag) return; const [x, y] = point(e), { what } = drag;
+  if (what === 'x') resize(x - WALL / 2, S.L); else if (what === 'y') resize(S.W, y - WALL / 2);
+  else { const w = what === S ? rw() : what.w, l = what === S ? rl() : what.l, keep = (v, s, R) => s >= R ? R / 2 : clamp(v, s / 2, R - s / 2); what.x = keep(x - drag.dx, w, S.W); what.y = keep(y - drag.dy, l, S.L); draw(); }
+});
+for (const e of ['pointerup', 'pointercancel']) $('#plan').addEventListener(e, () => { if (typeof drag?.what === 'string') view(); drag = null; });
+$('#rug').addEventListener('keydown', (e) => { const d = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key]; if (d) { S.x += d[0]; S.y += d[1]; draw(); e.preventDefault(); } if (/^[rRкК]$/.test(e.key)) { S.turned = !S.turned; draw(); } });
+$('#gx').addEventListener('keydown', (e) => { const d = { ArrowLeft: -10, ArrowRight: 10 }[e.key]; if (d) { resize(S.W + d, S.L); view(); e.preventDefault(); } });
+$('#gy').addEventListener('keydown', (e) => { const d = { ArrowUp: -10, ArrowDown: 10 }[e.key]; if (d) { resize(S.W, S.L + d); view(); e.preventDefault(); } });
+$('#turn').addEventListener('click', () => { S.turned = !S.turned; draw(); });
+$('#save').addEventListener('click', () => { LOOK.toggle(S.rug.line); label(); });
+for (const id of ['#w', '#l']) $(id).addEventListener('change', () => { resize(+$('#w').value * 100 || S.W, +$('#l').value * 100 || S.L); view(); });
+document.querySelectorAll('.kinds input').forEach((r) => r.addEventListener('change', () => { S.kind = r.value; furnish(); draw(); }));
+// a finger on the carpet, the furniture or a wall mark moves it; anywhere else the page scrolls
+$('#plan').addEventListener('touchstart', (e) => { if (e.target.closest('.furn,#rug,#gx,#gy')) e.preventDefault(); }, { passive: false });
+new ResizeObserver(view).observe($('.plan'));
+furnish(); view(); label(); draw();
+</script>
+<script type="module" src="demo/keep.js"></script>
+</body>
+</html>
