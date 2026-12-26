@@ -1,0 +1,28 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#faf9f5">
+<title>Dialin — Каталог и цены</title><link rel="icon" href="../logo/mark-gold.svg">
+<link rel="stylesheet" href="../demo/lib/fonts.css"><link rel="stylesheet" href="catalog.css">
+</head><body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.7 3.6 12C-1.6 5.5 6.4-1 12 6.1 17.6-1 25.6 5.5 20.4 12Z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.2"/><path d="m15.4 15.4 5.7 5.7"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></symbol>
+</defs></svg>
+<header><div class="wrap top"><a href="./" class="logo"><img src="../logo/wordmark.svg" alt="Dialin"></a>
+<label class="query"><svg><use href="#search"/></svg><input type="search" id="q" autocomplete="off"><kbd>/</kbd></label>
+<button id="saved"><svg><use href="#heart"/></svg><span></span><b>0</b></button>
+<button id="lang">EN</button></div></header>
+<main class="wrap">
+<section class="hero"><div><small id="date"></small><h1></h1><button id="basis"></button></div>
+<a class="feature" href="#L1297"><img src="rugs/L1297-small.webp" alt=""><span></span></a></section>
+<nav id="cats"></nav>
+<section class="bar"><select id="brand"></select><select id="sort"></select><label><input type="checkbox" id="compare"><span></span></label><label><input type="checkbox" id="pics"><span></span></label>
+<div class="end"><span id="counter" role="status"></span><div class="toggle"><button id="listmode"><svg><use href="#list"/></svg></button><button id="gridmode"><svg><use href="#grid"/></svg></button></div></div></section>
+<div id="results"></div><button id="more" hidden></button>
+<noscript>Включите JavaScript для просмотра каталога. Please enable JavaScript to view the catalog.</noscript>
+<footer></footer></main>
+<dialog id="detail" aria-labelledby="dtitle"><button id="close">×</button><article></article></dialog>
+<script type="module" src="catalog.js"></script></body></html>
