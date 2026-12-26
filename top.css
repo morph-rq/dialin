@@ -1,0 +1,22 @@
+/* The head of the page as in the house, the living room, the Atelier and the robes; here for the carpet planner and the selection. */
+.top { --side:clamp(18px,3vw,48px); display:flex; align-items:center; gap:clamp(18px,3vw,46px); height:72px; padding:0 var(--side); font:400 16px/1.5 var(--face,"Commissioner","Segoe UI",sans-serif) }
+.top a, .top button { color:inherit }
+.top .logo { margin-right:auto; padding:8px 0; display:block }
+.top .logo img { display:block; height:34px; width:auto }
+.top .links { display:flex; gap:clamp(16px,2vw,32px) }
+.top .links a, .top #picks { padding:10px 0; white-space:nowrap; text-decoration:underline 1px transparent; text-underline-offset:.4em; transition:text-decoration-color .2s }
+.top :is(.links a, #picks):hover { text-decoration-color:currentColor }
+.top :is([aria-current], .langs [aria-pressed=true]) { text-decoration:underline 1px var(--gold,#a87f3d); text-underline-offset:.4em }
+.top .tools { display:flex; align-items:center; gap:clamp(18px,3vw,48px) }
+.top .langs { display:flex }
+.top .langs button { font:inherit; background:none; border:0; cursor:pointer; padding:10px 7px; color:var(--soft) }
+.top .langs [aria-pressed=true] { color:var(--ink) }
+.top b { font-weight:500 }
+@media (max-width:819px) {
+  .top { --side:16px; height:92px; flex-wrap:wrap; align-content:flex-start; gap:0; padding-top:4px }
+  .top .logo img { height:30px }
+  .top .tools { gap:14px }
+  .top .links { order:3; width:100%; gap:clamp(12px,4.6vw,20px) }
+  .top .links a { padding:7px 0 }
+}
+@media (max-width:359px) { .top .links { font-size:14px; gap:11px } }

@@ -1,26 +1,58 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>addEventListener("error",e=>{const s=e.target;if(!(s&&(s.tagName==="SCRIPT"&&s.src||s.tagName==="LINK"&&s.rel==="stylesheet"&&!/fonts/.test(s.href))))return;try{const[t,n]=JSON.parse(sessionStorage.getItem("dialin-lost")||"[0,0]"),y=Date.now()-t<6e4;if(y&&n>3)return;sessionStorage.setItem("dialin-lost",JSON.stringify([y?t:Date.now(),y?n+1:1]))}catch{return}clearTimeout(window.lost_);window.lost_=setTimeout(()=>location.reload(),350)},true)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dialin, подборка</title>
 <meta name="robots" content="noindex"><meta name="theme-color" content="#f1ece2">
 <link rel="icon" href="logo/mark-gold.svg"><link rel="apple-touch-icon" href="demo/icon-180.png"><link rel="manifest" href="demo/app.webmanifest">
 <link rel="preload" href="demo/lib/cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="demo/lib/fonts.css">
+<link rel="stylesheet" href="top.css">
+<link rel="expect" href="#held" blocking="render">
 <style>
-:root { --paper:#f1ece2; --ink:#25211b; --soft:#6a6255; --gold:#a87f3d; --deep:#7f5d27; --line:#d8cebb; --face:"Commissioner","Segoe UI",sans-serif }
+@view-transition { navigation:auto } /* here and not in top.css: read from there it came too late for this short page */
+@media (prefers-reduced-motion:reduce) { @view-transition { navigation:none } }
+::view-transition-group(arch) { animation-duration:.85s; animation-timing-function:cubic-bezier(.2,.72,.16,1) }
+::view-transition-old(arch),::view-transition-new(arch) { width:100%; height:100%; object-fit:cover; overflow:clip }
+:root { --paper:#f1ece2; --ink:#25211b; --soft:#5f5647; --gold:#a87f3d; --deep:#7f5d27; --line:#d8cebb; --face:"Commissioner","Segoe UI",sans-serif }
 * { box-sizing:border-box }
-body { margin:0 auto; max-width:760px; padding:16px 20px 60px; background:var(--paper); color:var(--ink); font:400 16px/1.5 var(--face); font-variant-numeric:lining-nums tabular-nums }
-header { display:flex; align-items:center; gap:24px } header img { height:34px; width:auto; display:block } header a:first-child { margin-right:auto } a { color:inherit; text-underline-offset:.3em; text-decoration-color:var(--gold); text-decoration-thickness:1px }
-h1 { font-weight:250; font-size:clamp(34px,7vw,54px); letter-spacing:-.022em; line-height:1.05; margin:44px 0 20px; font-variation-settings:"FLAR" 100,"VOLM" 60 }
-ul { list-style:none; margin:0; padding:0 } li { display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:4px 16px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) } li i { width:64px; height:72px; background:#fff no-repeat 50%/cover } li i.none { background:var(--line) } li a { text-decoration:none } li b { font-weight:500; display:block } li small { color:var(--soft); font-size:14.5px } li em { font-style:normal; text-align:right } button { font:inherit; color:inherit; background:none; border:0; padding:8px 0; cursor:pointer; text-decoration:underline; text-underline-offset:.35em; text-decoration-color:var(--gold) } li button { grid-column:2/-1; justify-self:start; font-size:14.5px; padding:4px 0 }
-.sum { display:flex; justify-content:space-between; font-size:22px; margin:22px 0 } .act { display:block; background:var(--ink); color:#faf6ee; padding:14px; text-align:center; text-decoration:none } .act:hover { background:var(--deep) } .fine { color:var(--soft); font-size:14.5px }
+body { margin:0; background:var(--paper); color:var(--ink); font:400 16px/1.5 var(--face); font-variant-numeric:lining-nums tabular-nums; -webkit-font-smoothing:antialiased }
+main { max-width:1040px; margin:0 auto; padding:0 clamp(18px,3vw,48px) 72px }
+a { color:inherit; text-underline-offset:.3em; text-decoration-color:var(--gold); text-decoration-thickness:1px }
+button { font:inherit; color:inherit; background:none; border:0; padding:8px 0; cursor:pointer; text-decoration:underline 1px var(--gold); text-underline-offset:.35em }
+.top button { text-decoration:none }
+h1 { font-weight:250; font-size:clamp(34px,5vw,60px); letter-spacing:-.022em; line-height:1.05; margin:clamp(20px,5vh,56px) 0 clamp(14px,2.4vh,26px); font-variation-settings:"FLAR" 100,"VOLM" 60 }
+ul { list-style:none; margin:0; padding:0 }
+#held { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:0 clamp(28px,5vw,72px); align-items:start }
+#held>* { grid-column:1 } #held>.sums { grid-column:2; grid-row:1/span 3; position:sticky; top:24px } #held>.wide { grid-column:1/-1 }
+.things li { display:grid; grid-template-columns:104px minmax(0,1fr) auto; gap:2px 20px; align-items:center; padding:16px 0; border-bottom:1px solid var(--line) }
+.things li:first-child { border-top:1px solid var(--line) }
+.things i { grid-row:1/3; width:104px; height:104px; background:#fff no-repeat 50%/cover } .things i.none { background:var(--line) }
+.things a { text-decoration:none; align-self:end } .things a:hover b { text-decoration:underline 1px var(--gold); text-underline-offset:.3em }
+.things b { font-weight:400; font-size:18px; line-height:1.3; display:block } .things small { color:var(--soft); font-size:14.5px } .things em { font-style:normal; text-align:right; align-self:end; white-space:nowrap }
+.things button { grid-column:2/-1; justify-self:start; align-self:start; font-size:14.5px }
+.sums p { margin:0 } .sum { display:flex; justify-content:space-between; align-items:baseline; font-size:15px; border-top:1px solid var(--line); padding:16px 0 6px } .sum span:last-child { font-size:26px; font-weight:300 }
+.act { display:block; background:var(--ink); color:#faf6ee; padding:14px; margin:18px 0 14px; text-align:center; text-decoration:none; transition:background-color .2s } .act:hover { background:var(--deep) }
+.fine { color:var(--soft); font-size:14.5px } .lead { margin:0 0 clamp(22px,4vh,40px); max-width:34em; color:var(--soft); font-size:18px }
+.ways { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(12px,2vw,28px) }
+.ways a { display:block; text-decoration:none }
+.ways i { display:block; aspect-ratio:3/4; border-radius:999px 999px 0 0; overflow:hidden; background:var(--line) } .ways img { width:100%; height:100%; object-fit:cover; display:block; transition:scale .9s cubic-bezier(.2,.72,.16,1) } .ways a:hover img { scale:1.035 }
+.ways b { display:block; font-weight:400; font-size:18px; margin-top:12px } .ways small { color:var(--soft); font-size:14.5px }
 :focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+@media (max-width:819px) {
+  #held { display:block } #held>.sums { position:static } .things li { grid-template-columns:76px minmax(0,1fr); gap:0 14px } .things i { width:76px; height:76px; grid-row:1/4; align-self:start; margin-top:4px } .things b { font-size:16px } .things em { text-align:left; align-self:start } .things button { grid-column:2; padding:4px 0 8px }
+  .ways { grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px 14px }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none!important } }
 </style>
 </head>
 <body>
-<header><a href="index.html"><img src="logo/wordmark.svg" alt="Dialin" width="541" height="175"></a><button id="lang"></button></header>
-<h1></h1><main></main>
+<header class="top" id="top">
+<a class="logo" href="index.html" aria-label="Dialin"><img src="logo/wordmark.svg" alt="Dialin" width="541" height="175"></a>
+<nav class="links" aria-label="Разделы" data-ru-label="Разделы" data-en-label="Sections"><a href="index.html" data-ru="Дом" data-en="House">Дом</a><a href="residence/index.html" data-ru="Гостиная" data-en="Living room">Гостиная</a><a href="atelier/index.html" data-ru="Ателье" data-en="Atelier">Ателье</a><a href="robes/index.html" data-ru="Халаты" data-en="Robes">Халаты</a><a href="scale.html" data-ru="Ковры" data-en="Carpets">Ковры</a></nav>
+<div class="tools"><span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span><a id="picks" href="selection.html" aria-current="page"><span data-ru="Подборка" data-en="Selection">Подборка</span> <b data-count></b></a></div>
+</header>
+<main><h1>Подборка</h1><div id="held"></div></main>
 <script src="house/stock.js"></script>
 <script type="module">
 import { FABRICS, PACK, RATE } from "./atelier/fabrics.js"; import { LOOKS } from "./robes/robes.js"; import { STOCK as HOUSE } from "./building/stock.js";
@@ -30,18 +62,29 @@ let lang = get("dialin-lang", "ru"); const say = (r, e) => (lang === "en" ? e : 
 const ALL = Object.keys(HOUSE), ROWS = Math.ceil(ALL.length / 13);
 function thing(c) {
   const h = HOUSE[c], i = ALL.indexOf(c); if (h) return { name: h[lang === "en" ? "en" : "ru"], more: [h.maker, h.size ? `${h.size} ${say("см", "cm")}` : ""].filter(Boolean).join(", "), p: h.kzt || 0, href: `index.html#${c}`, img: "building/s/thumbs.webp", at: `${((i % 13) / 12) * 100}% ${(Math.floor(i / 13) / (ROWS - 1)) * 100}%` };
-  const s = window.STOCK[c]; if (s) return { name: s[lang === "en" ? "en" : "ru"], more: [s.maker, s[lang === "en" ? "men" : "mru"]].filter(Boolean).join(", "), p: s.kzt || 0, href: `residence/index.html#${c}`, img: `residence/w/thumb-${c}.webp` };
+  const s = window.STOCK[c]; if (s) return { name: s[lang === "en" ? "en" : "ru"], more: [s.maker, s[lang === "en" ? "men" : "mru"]].filter(Boolean).join(", "), p: s.kzt || 0, href: `residence/index.html#${c}`, img: c[0] === "L" ? `house/p/${c}.webp` : `residence/w/thumb-${c}.webp` }; // every carpet and painting has its photograph there
   const a = c.replace(/^cloth:/, ""); for (const l of LOOKS) { const z = l.sizes.find((x) => x.a === a); if (z) return { name: `Frette ${l.t}`, more: `${say("Халат", "Robe")}, ${l.c[lang === "en" ? 1 : 0]}, ${say("размер", "size")} ${z.s}, ${a}`, p: z.e ? tenge(z.e) : 0, href: `robes/index.html#${l.id}`, img: `robes/p/${l.id}-0.webp` }; }
   const f = FABRICS.find((x) => x.a === a); if (f) return { name: `Frette ${f.f || ""}`.trim(), more: `${say("Ткань из ателье", "From the atelier")}, ${a}`, p: f.e ? tenge(f.e) : 0, href: `atelier/index.html#${f.id}`, img: null, cloth: f }; return { name: c, more: "", p: 0, href: "index.html", img: null };
 }
 /** The photograph of a fabric comes out of the Atelier's packs. */
 const swatch = (e, f) => { if (f) import("./atelier/packs.js").then(({ packed }) => packed("p", f.id, FABRICS.indexOf(f), PACK.p)).then((b) => { e.style.backgroundImage = `url(${URL.createObjectURL(b)})`; }, () => {}); return e; };
+const WAYS = [["residence/index.html", "demo/living.webp", "Гостиная", "Living room", "Комната в 3D: мебель, ковры, свет", "A room in 3D: furniture, carpets, light"], ["atelier/index.html", "demo/atelier.webp", "Ателье", "Atelier", "Ткани Frette на мебели и шторах", "Frette fabrics on furniture and curtains"], ["robes/index.html", "demo/robes.webp", "Халаты", "Robes", "Модели Frette спереди и со спины", "Frette models, front and back"], ["scale.html", "img/rug1-s.webp", "Ковры", "Carpets", "Ковёр в плане вашей комнаты", "A carpet in the plan of your room"]];
+/** Nothing kept yet: four ways to something worth keeping. */
+const empty = () => [el("p", { class: "lead wide" }, say("Пока ничего не отложено. Отложите вещь, ткань или халат, и они соберутся здесь вместе с ценами.", "Nothing kept yet. Keep a piece, a fabric or a robe, and they will gather here with their prices.")),
+  el("div", { class: "ways wide" }, WAYS.map(([href, img, ru, en, a, b]) => el("a", { href, onclick: (e) => { if (href !== "scale.html") e.currentTarget.firstChild.style.viewTransitionName = "arch"; } }, el("i", {}, el("img", { src: img, alt: "", loading: "lazy" })), el("b", {}, say(ru, en)), el("small", {}, say(a, b))))) ];
 function draw() {
-  document.documentElement.lang = lang; $("h1").textContent = say("Подборка", "Selection"); $("#lang").textContent = say("Eng", "Рус"); const ids = get("dialin-pick", []), all = ids.map((c) => [c, thing(c)]), sum = all.reduce((s, [, t]) => s + t.p, 0), price = (t) => (t.p ? group(t.p) + nb + "₸" : say("Цена по запросу", "Price on request"));
-  $("main").replaceChildren(...[all.length ? el("ul", {}, all.map(([c, t]) => el("li", {}, swatch(el("i", t.img ? { style: `background-image:url(${t.img})${t.at ? `;background-size:1300% auto;background-position:${t.at};mix-blend-mode:multiply` : ""}` } : { class: "none" }), t.cloth), el("a", { href: t.href }, el("b", {}, t.name), el("small", {}, t.more)), el("em", {}, price(t)), el("button", { onclick: () => { set("dialin-pick", get("dialin-pick", []).filter((x) => x !== c)); draw(); } }, say("Убрать", "Remove"))))) : el("p", {}, say("Пока ничего не отложено.", "Nothing on hold yet.")),
-    all.length && el("p", { class: "sum" }, el("span", {}, say("Вместе", "Together")), el("span", {}, group(sum) + nb + "₸")), all.some(([, t]) => !t.p) && el("p", { class: "fine" }, say("Без вещей с ценой по запросу.", "Without the pieces priced on request.")), all.length && el("a", { class: "act", target: "_blank", rel: "noopener", href: "https://wa.me/77770998477?text=" + encodeURIComponent(say("Здравствуйте! Интересуют вещи с сайта:", "Hello! I am interested in these pieces:") + "\n" + all.map(([, t]) => `• ${t.name}, ${t.more}, ${price(t)}`).join("\n")) }, say("Отправить в WhatsApp", "Send on WhatsApp")), el("p", { class: "fine" }, say("Это демоверсия: в салон заявка уходит только сообщением в WhatsApp.", "This is a demo: a request reaches the showroom only as a WhatsApp message."))].filter(Boolean));
+  document.documentElement.lang = lang; document.title = say("Dialin, подборка", "Dialin, selection"); $("h1").textContent = say("Подборка", "Selection");
+  for (const e of document.querySelectorAll("[data-ru]")) e.textContent = say(e.dataset.ru, e.dataset.en); for (const e of document.querySelectorAll("[data-ru-label]")) e.setAttribute("aria-label", say(e.dataset.ruLabel, e.dataset.enLabel)); for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+  const all = get("dialin-pick", []).map((c) => [c, thing(c)]), sum = all.reduce((s, [, t]) => s + t.p, 0), price = (t) => (t.p ? group(t.p) + nb + "₸" : say("Цена по запросу", "Price on request")); $("[data-count]").textContent = all.length || "";
+  const picture = (t) => swatch(el("i", t.img ? { style: `background-image:url(${t.img})${t.at ? `;background-size:1300% auto;background-position:${t.at};mix-blend-mode:multiply` : ""}` } : { class: "none" }), t.cloth);
+  if (!all.length) return $("#held").replaceChildren(...empty());
+  const letter = say("Здравствуйте! Интересуют вещи с сайта:", "Hello! I am interested in these pieces:") + "\n" + all.map(([, t]) => `• ${t.name}, ${t.more}, ${price(t)}`).join("\n");
+  $("#held").replaceChildren(el("ul", { class: "things" }, all.map(([c, t]) => el("li", {}, picture(t), el("a", { href: t.href }, el("b", {}, t.name), el("small", {}, t.more)), el("em", {}, price(t)), el("button", { "aria-label": say("Убрать: ", "Remove: ") + t.name, onclick: () => { set("dialin-pick", get("dialin-pick", []).filter((x) => x !== c)); draw(); } }, say("Убрать", "Remove"))))),
+    el("div", { class: "sums" }, sum ? el("p", { class: "sum" }, el("span", {}, say("Вместе", "Together")), el("span", {}, group(sum) + nb + "₸")) : null, sum && all.some(([, t]) => !t.p) ? el("p", { class: "fine" }, say("Без вещей с ценой по запросу.", "Without the pieces priced on request.")) : null,
+      el("a", { class: "act", target: "_blank", rel: "noopener", href: "https://wa.me/77770998477?text=" + encodeURIComponent(letter) }, say("Отправить в WhatsApp", "Send on WhatsApp")), el("p", { class: "fine" }, say("Это демоверсия: в салон заявка уходит только сообщением в WhatsApp.", "This is a demo: a request reaches the showroom only as a WhatsApp message."))));
 }
-$("#lang").addEventListener("click", () => { lang = lang === "en" ? "ru" : "en"; set("dialin-lang", lang); draw(); }); draw();
+addEventListener("pageshow", (e) => { if (e.persisted) draw(); }); // back from another page: the arch gives its name away, and the selection may have changed
+for (const b of document.querySelectorAll("[data-lang]")) b.addEventListener("click", () => { lang = b.dataset.lang; set("dialin-lang", lang); draw(); }); draw();
 </script>
 <script type="module" src="demo/keep.js"></script>
 </body>

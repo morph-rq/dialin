@@ -1,5 +1,6 @@
 // The page round the picture: words, prices, buttons, markers, dimension lines. It listens to the director and tells it what was chosen.
-import { rooms, room, roomOf, current, living, companions, thumb, interior, roomURL, mountStill, limitTag } from "./rooms.js";
+import { cards as passport, pen, PAGE } from "../building/passport.js";
+import { rooms, room as first, roomOf, current, living, companions, thumb as thumbOf, interior, roomURL, mountStill, limitTag } from "./rooms.js";
 import { DOOR, ORDER, PIECES, STATIONS } from "./pieces.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], STOCK = window.STOCK, ask = new URLSearchParams(location.search), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -9,6 +10,30 @@ let lang = (ask.get("lang") || store.get("dialin-lang", "ru")) === "en" ? "en" :
 const say = (ru, en) => (lang === "ru" ? ru : en), its = (o) => o[lang], nb = "\u00a0", group = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, nb), kzt = (n) => group(n) + nb + "₸", eur = (n) => group(n) + nb + "€";
 const nameOf = (id) => STOCK[id][lang], priceOf = (id) => (STOCK[id].kzt ? kzt(STOCK[id].kzt) : say("Цена по запросу", "Price on request"));
 const comma = (s) => (lang === "en" ? s.replace(/(\d),(\d)/g, "$1.$2") : s);
+
+/* ---- the rooms behind this one (../rooms/page.js); until they are there, and in the light version, everything is as in one room ---- */
+let room = first, house = null; const more = { first, words: [], markOf: (q) => PIECES[q].mark }, thumb = (q) => STOCK[q]?.thumb && !first.ids.includes(q) ? STOCK[q].thumb : thumbOf(q), markOf = (q) => more.markOf(q), stations = () => director?.stations || STATIONS;
+
+/* ---- what is known about each piece: sizes, material, photographs, the maker's page (the same as in the house) ---- */
+let FACTS = {}, SHOTS = {}, ruled = store.get("dialin-lines", true), ruler = null;
+const HOUSE = "../building/", VIEW = { front: ["Спереди", "Front"], three: ["Под углом", "At an angle"], side: ["Сбоку", "Side"], back: ["Сзади", "Back"], detail: ["Вблизи", "Close up"], room: ["В интерьере", "In a room"], drawing: ["Чертёж", "Drawing"], top: ["Сверху", "From above"], below: ["Снизу", "From below"], set: ["В наборе", "In a set"] }, TURN = { front: [0, 5], three: [-34, 9], side: [-88, 4], back: [180, 6], top: [0, 46], below: [0, -20] };
+const learn = Promise.all([import(HOUSE + "stock.js").then((m) => { FACTS = m.STOCK; }), document.querySelector('meta[name="maker-photos"]') ? import(document.querySelector('meta[name="maker-photos"]').content).then((m) => { SHOTS = m.PHOTOS; }, () => {}) : null]).catch(() => {});
+/** Sizes of a carpet or a painting stand in one word in the list; those of the furniture are known side by side. */
+function facts(q) {
+  const s = FACTS[q], p = STOCK[q], P = PIECES[q]; if (s) return s;
+  const n = !P?.sizeNote && p.size?.match(/[\d.,]+/g), flat = P?.kind === "carpet" ? ["x", "y"] : ["x", "z"], dim = n?.length === 2 ? { [flat[0]]: [n[0], "l"], [flat[1]]: [n[1], "l"], unit: p.unit } : null;
+  return { dim, mat: p.mru ? [p.mru, p.men].map((x) => x[0].toUpperCase() + x.slice(1)) : null, maker: p.maker, spots: [] };
+}
+/** All pictures of a piece: the maker's first, where they are allowed; our own photograph is always there. */
+function pictures(q) {
+  const own = { src: STOCK[q].pic || !STOCK[q].photoAt ? `../house/p/${q}.webp` : STOCK[q].photoAt, own: true, word: STOCK[q].cat ? say("Фото из каталога", "Catalogue photo") : say("Фото из салона", "Showroom photo") }, theirs = (SHOTS[q]?.pics || []).map((x) => ({ src: `${HOUSE}maker/${x.f}.webp`, small: `${HOUSE}maker/${x.f}-s.webp`, word: say(...(VIEW[x.v] || VIEW.front)), by: x.by, page: x.page, other: x.other, turn: Array.isArray(x.turn) ? x.turn : TURN[x.v] }));
+  return theirs.length && STOCK[q].cat ? theirs : STOCK[q].nophoto ? theirs : [own, ...theirs];
+}
+const measured = () => {
+  const o = $("#object"); if (!ruled || !id || director.mode !== "object" || director.dir < 0 || !o.classList.contains("free") || tab === "photo" || tab === "parts" || director.near.x > 0.04) return null;
+  const P = director.pieces.get(id), D = facts(id).dim, c = director.last?.cam; if (!P || !D || !c) return null; const at = (x, y, z) => { const q = director.project(director.on3d(id, [x, y, z])); return q.z > 0.02 ? [q.x, q.y] : null; }, O = director.on3d(id, [0, 0, 0]), X = director.on3d(id, [1, 0, 0]).sub(O), Y = director.on3d(id, [0, 1, 0]).sub(O), f = [c.l.x - c.p.x, c.l.y - c.p.y];
+  return { id, D: lang === "en" ? D : D, P: { lo: P.lo, hi: P.hi, stands: P.hang ? "wall" : P.stands }, at, look: [f[0] * X.x + f[1] * X.y, f[0] * Y.x + f[1] * Y.y] };
+};
 
 /* ---- selection: one for the whole site ---- */
 const picked = new Set(store.get("dialin-pick", []));
@@ -25,14 +50,14 @@ const wa = (ids) => "https://wa.me/77770998477?text=" + encodeURIComponent(say("
 
 /* ---- start ---- */
 let T, WAYS, ramp; // the 3D part arrives later than the words, the list and the buttons
-const canvas = $("#view"), body = document.body, marks = new Map(); let engine, director, wish = null, id = null, tab = null, part = 0, finish = "seen", shown = 0;
+const canvas = $("#view"), body = document.body, marks = new Map(); let engine, director, touch = null, wish = null, id = null, tab = null, part = 0, finish = "seen", shown = 0;
 const scene = (s) => { if (body.dataset.scene !== s) body.dataset.scene = s; };
 const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
 const narrow = () => innerWidth <= 760 || innerWidth <= innerHeight;
 
 function measure() { // where the picture, the arch and the free part of the page are
   if (!director) return; const W = innerWidth, H = innerHeight; director.room = box($("#window")); director.small = box($("#arch")); if (director.small.r <= director.small.l) director.small = { l: W * 0.4, r: W * 0.6, t: H * 0.2, b: H * 0.8 };
-  const n = narrow(); director.safe = n ? { l: 14, r: W - 14, t: 92, b: H * 0.5 } : { l: Math.min(W * 0.47, 680) + W * 0.02, r: W - 34, t: 86, b: H - 130 };
+  const n = narrow(); director.safe = n ? { l: 14, r: W - 14, t: 92, b: H * 0.5 } : { l: Math.min(W * 0.47, 680) + W * 0.02, r: W - 34, t: 86, b: H - 196 };
   if (tab === "photo" && !n) director.safe = { ...director.safe, l: Math.min(W * 0.42, 620), r: W - Math.min(W * 0.24, 400) - W * 0.045 }; director.need = true;
 }
 const size = () => { engine.resize(innerWidth, innerHeight, engine.level); measure(); };
@@ -47,9 +72,18 @@ async function start() {
   director = new Director(engine, { stations: STATIONS, door: { p: new T.Vector3(...DOOR.p), l: new T.Vector3(...DOOR.l), f: 0, sx: 0, sy: 0 }, kinds: PIECES, calm, on: heard });
   Object.assign(window, { engine, director }); if (ask.get("way") in WAYS) director.way = ask.get("way");
   director.ready(); measure(); aimDoor(); marksMade(); choose(); size(); warm(); requestAnimationFrame(loop);
-  await new Promise((r) => setTimeout(r, 60)); window.ready = true; if (ask.has("still")) return; // tests turn the clock themselves
+  await new Promise((r) => setTimeout(r, 60)); import("./touch.js").then((m) => { touch = window.touch_ = m.begin({ engine, director, el, say, eur, group, store, picked, toggle, hint, narrow, calm, measure, open, marksMade, texts, lang: () => lang }); }).catch((e) => console.error(e)); const goal = location.hash.slice(1); furnish(goal); window.ready = true; if (ask.has("still")) return; // tests turn the clock themselves
   let seen = null; try { seen = sessionStorage.getItem("dialin-in"); sessionStorage.setItem("dialin-in", "1"); } catch { /* storage may be closed to an embedded page */ } const at = wish || ask.get("piece") || location.hash.slice(1);
   director.enter(ask.has("quick")); if (PIECES[at]) { if (!wish) home(); director.t = 0.999; setTimeout(() => open(at), 60); }
+}
+/** The rooms next door: they come in while people look at the first one. A link may lead straight into one of them, or to a piece that stands there. */
+async function furnish(goal) {
+  if (ask.has("one") || !living) return; try {
+    Object.assign(more, { engine, director, el, say, its, STOCK, PIECES, narrow, calm, hint, open, back, interior, close: () => side.close(), sheet: (...a) => collectionPanel(...a), opened: () => !!id, touch: () => touch, reset: () => id_reset(), leaving: () => {},
+      setRoom(r) { room = r.id === "living" ? { ...first, id: "living" } : r; marksMade(); touch?.enter(); $("#room").setAttribute("aria-label", its(room)); title(true); if (!id) history.replaceState(history.state, "", r.id === "living" ? location.pathname + location.search : "#" + r.id); } });
+    house = window.house_ = await (await import("../rooms/page.js")).begin(more); touch?.enter();
+    if (house.room(goal) && goal !== "living") { await house.go(goal); } else if (goal && !PIECES[goal]?.mark && house.holds(goal)) open(goal); house.start(goal);
+  } catch (e) { console.error(e); }
 }
 function aimDoor() { // the arch of the page looks straight at the arch of the house
   const S = director.small, H = innerHeight, d = director.door; d.sx = (S.l + S.r) / innerWidth - 1; d.sy = 1 - (S.t + S.b) / H; // 2.95 m of the hall's wall fill the width of the page's arch
@@ -76,18 +110,16 @@ async function plain() {
 }
 
 function photo(big) {
-  const q = id, label = STOCK[q].cat ? say("Фото из каталога", "Catalogue photo") : say("Фото из салона", "Showroom photo");
-  const image = () => el("img", { src: `../house/p/${q}.webp`, alt: nameOf(q) });
-  const expand = () => {
-    const zoom = $("#zoom");
-    zoom.replaceChildren(el("button", { class: "x", "aria-label": say("Закрыть", "Close"), onclick: () => zoom.close() }),
-      image(), el("p", {}, nameOf(q) + " · " + label));
-    zoom.setAttribute("aria-label", nameOf(q));
-    zoom.showModal();
-  };
-  return el("figure", { class: big ? "print big" : "print" },
-    el("button", { onclick: expand, "aria-label": say("Увеличить фото", "Enlarge photo") }, image()),
-    el("figcaption", {}, label, el("span", { "aria-hidden": "true" }, "↗")));
+  const q = id, all = pictures(q), web = facts(q).web; let k = 0; const card = el("figure", { class: big ? "print big" : "print" });
+  const image = () => el("img", { src: all[k].src, alt: `${nameOf(q)}: ${all[k].word.toLowerCase()}`, decoding: "async" });
+  const expand = () => { const zoom = $("#zoom"); zoom.replaceChildren(el("button", { class: "x", "aria-label": say("Закрыть", "Close"), onclick: () => zoom.close() }), image(), el("p", {}, `${nameOf(q)}. ${all[k].word}`)); zoom.setAttribute("aria-label", nameOf(q)); zoom.showModal(); };
+  const go = (n) => { k = (n + all.length) % all.length; const at = all[k].turn; if (!big && at) director.detail({ turn: at[0], pitch: at[1] }); draw_(); };
+  const draw_ = () => { const x = all[k]; card.replaceChildren(el("button", { class: "main", onclick: expand, "aria-label": say("Увеличить фото", "Enlarge photo") }, image()),
+    ...(big ? [] : [el("button", { class: "x", "aria-label": say("Закрыть фото", "Close the photo"), onclick: () => { show(null); $(".pass.photos")?.focus({ preventScroll: true }); } })]),
+    el("figcaption", {}, el("span", {}, x.word, x.other ? say(", другая отделка", ", other finish") : ""), x.by ? el("a", { href: x.page.startsWith("http") ? x.page : null, target: "_blank", rel: "noopener noreferrer" }, x.by) : ""),
+    ...(all.length > 1 ? [el("div", { class: "sides", role: "group", "aria-label": say("Стороны", "Views") }, all.map((y, n) => el("button", { "aria-pressed": String(n === k), "aria-label": y.word, onclick: () => go(n) }, el("img", { src: y.small || y.src, alt: "", loading: "lazy" }))))] : []),
+    ...(web ? [el("a", { class: "official", href: web.url, target: "_blank", rel: "noopener noreferrer" }, say(...(PAGE[web.kind] || PAGE.maker)), el("span", { "aria-hidden": "true" }, "↗"))] : [])); };
+  card.go = go; draw_(); return card;
 }
 /** Try the room at the usual quality and settle for what this computer draws in time. */
 function choose() {
@@ -137,6 +169,7 @@ window.rest = (n = 30) => { view.moved = false; for (let i = 0; i < n; i++) engi
 
 /* ---- markers in the room ---- */
 function marksMade() {
+  marks.clear();
   $("#marks").replaceChildren(...room.ids.map(q => {
     const b = el("button", { class: "mark", "data-id": q,
       onclick: e => open(q, null, e.detail ? "" : "keys"),
@@ -152,7 +185,7 @@ function marksMade() {
       el("button", { "data-room": key, "aria-current": String(key === current),
         onclick: () => { if (current !== key) location.assign(roomURL(key, lang)); } })));
   } else {
-    $("#places").replaceChildren(...STATIONS.map((s, i) => el("button", { onclick: () => { director.go(i); hint(); } }, its(s))));
+    $("#places").replaceChildren(...stations().map((s, i) => el("button", { onclick: () => { director.go(i); hint(); } }, its(s))));
   }
   words();
   if (director.flat) $("#places [aria-current=true]").scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -164,14 +197,14 @@ function words() {
     $(".label span", b).textContent = priceOf(q);
     b.setAttribute("aria-label", `${nameOf(q)}, ${priceOf(q)}`);
   }
-  $$("#places button").forEach((b, i) => { b.textContent = its(b.dataset.room ? rooms[b.dataset.room] : STATIONS[i]); });
+  $$("#places button").forEach((b, i) => { b.textContent = its(b.dataset.room ? rooms[b.dataset.room] : stations()[i]); }); for (const f of more.words) f();
 }
 const hint = () => $("#hint").classList.add("done");
 function overlay() {
-  const R = director.room; if (!R) return; const at = director.mode === "room" ? director.rail.x : -1;
-  if (director.mode === "room") { for (const [q, b] of marks) { const p = director.project(director.on3d(q, PIECES[q].mark)), ok = p.z > 0.8 && p.x > R.l + 20 && p.x < R.r - 20 && p.y > R.t + 20 && p.y < R.b - 16; b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; if (ok && (director.hover === q || b.matches(":focus-visible,:hover"))) limitTag(b, p.x, p.y); if (ok !== b.classList.contains("in")) { b.classList.toggle("in", ok); } b.classList.toggle("on", director.hover === q); } $$("#places button").forEach((b, i) => b.setAttribute("aria-current", Math.round(at) === i)); }
-  else if (id) { const b = marks.get(id), p = director.project(director.on3d(id, PIECES[id].mark)); b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }
-  if (id) reveal(director.t); draw();
+  const R = director.room; if (!R) return; touch?.overlay(); const at = director.mode === "room" ? director.rail.x : -1;
+  if (director.mode === "room") { for (const [q, b] of marks) { const p = director.project(director.on3d(q, markOf(q))), ok = p.z > 0.8 && p.x > R.l + 20 && p.x < R.r - 20 && p.y > R.t + 20 && p.y < R.b - 16; b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; if (ok && (director.hover === q || b.matches(":focus-visible,:hover"))) limitTag(b, p.x, p.y); if (ok !== b.classList.contains("in")) { b.classList.toggle("in", ok); } b.classList.toggle("on", director.hover === q); } $$("#places button").forEach((b, i) => b.setAttribute("aria-current", Math.round(at) === i)); }
+  else if (id) { const b = marks.get(id), p = director.project(director.on3d(id, markOf(id))); if (b) b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }
+  if (id) reveal(director.t); draw(); ruler ||= pen($("#ruler"), measured, { calm, need: () => { director.need = true; } }); ruler.draw();
 }
 
 /* ---- from interior to object ---- */
@@ -186,26 +219,27 @@ function home() {
   history.replaceState(null, "", url);
 }
 function open(q, spot, by) {
+  if (house && !room.ids.includes(q) && (house.holds(q) || first.ids.includes(q))) return house.fetchPiece(q, spot, by);
   if (!room.ids.includes(q) && roomOf.has(q)) return location.assign(roomURL(roomOf.get(q), lang, q));
   if (!room.ids.includes(q) || (id === q && director?.dir >= 0)) return; if (!director) { wish = q; $("#wait span").textContent = say("Комната открывается, потом сразу: ", "The room is opening, then straight to: ") + nameOf(q); return; } hint(); const b = marks.get(q); director.touch(null); if (!id) { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 900); } /* from piece to piece the next one is not in view yet */ if (director.glow[q]) { director.glow[q].x = 1.5; director.glow[q].goal = 0; }
   unpaint(); $("#object").removeAttribute("style"); $("#object").inert = false; id = q; tab = null; body.dataset.tab = ""; part = 0; $("#lines").replaceChildren(); $$(".print").forEach((e) => e.replaceWith()); measure(); director.select(q, spot); engine.sharpen(q); sheet(); scene("object"); title(); if (by !== "history") { if (history.state?.piece) history.replaceState({ piece: q }, "", "#" + q); else history.pushState({ piece: q }, "", "#" + q); } if (director.flat) { reveal(1); body.append(photo(true)); } if (by === "keys") $(".back").focus({ preventScroll: true });
 }
 function back() { if (!id) return; if (history.state?.piece) history.back(); else leave(); }
-function leave() { if (!id) return; if (tab) show(null); unpaint(); director.back(); $("#object").classList.remove("in"); if (location.hash) history.replaceState(null, "", location.pathname + location.search); title(true); }
+function leave() { if (!id) return; if (tab) show(null); unpaint(); director.back(); $("#object").classList.remove("in"); if (location.hash) history.replaceState(null, "", location.pathname + location.search + (room.id && room.id !== "living" ? "#" + room.id : "")); title(true); }
 const title = (inRoom) => { document.title = inRoom || !id ? its(room) + " · Dialin" : `${nameOf(id)}, Dialin`; };
-addEventListener("popstate", () => { const q = location.hash.slice(1); if (roomOf.has(q)) open(q, null, "history"); else leave(); });
+addEventListener("popstate", () => { const q = location.hash.slice(1); if (house && !id && (q || "living") !== director.at && house.room(q || "living")) return house.go(q || "living"); if (PIECES[q] || roomOf.has(q)) open(q, null, "history"); else leave(); });
 function heard(s) {
-  if (s.mode === "enter") setTimeout(() => { if (director.mode === "enter") scene("enter"); }, calm ? 0 : 650); if (s.mode === "room") scene("room"); if (s.mode === "room" && id) { body.removeAttribute("data-dusk"); body.removeAttribute("data-night"); body.style.removeProperty("--paper"); unpaint(); const was = id; still?.reveal(was); id = null; tab = null; body.dataset.tab = ""; $("#object").hidden = true; $("#object").replaceChildren(); $(".print")?.remove(); $("#lines").replaceChildren(); if (document.activeElement === body) marks.get(was)?.focus({ preventScroll: true, focusVisible: false }); director.touch(null); }
+  if (s.mode === "walk") scene("walk"); if (s.mode === "enter") setTimeout(() => { if (director.mode === "enter") scene("enter"); }, calm ? 0 : 650); if (s.mode === "room") scene("room"); if (s.mode === "room" && id) { body.removeAttribute("data-dusk"); body.removeAttribute("data-night"); body.style.removeProperty("--paper"); unpaint(); const was = id; still?.reveal(was); id = null; tab = null; body.dataset.tab = ""; $("#object").hidden = true; $("#object").replaceChildren(); $(".print")?.remove(); $("#lines").replaceChildren(); if (document.activeElement === body) marks.get(was)?.focus({ preventScroll: true, focusVisible: false }); director.touch(null); }
 }
 /** The words are there almost at once; the ivory behind them grows with the shot. */
-function reveal(t) { const night = !!id && director.way === "stage" && director.mode === "object" && !calm && t > 0.08 && t < 0.54 ? (t < 0.4 ? "all" : "late") : ""; if (night !== (body.dataset.night || "")) { if (night) body.dataset.night = night; else delete body.dataset.night; } const dusk = !!id && !director.flat && PIECES[id].kind === "lamp" && t > 0.62 && director.mode !== "room"; if (dusk !== body.hasAttribute("data-dusk")) { body.toggleAttribute("data-dusk", dusk); body.style.setProperty("--paper", dusk ? engine.page(0.34) : ""); } const o = $("#object"), on = director.dir >= 0 ? t > (director.mode === "cross" ? 0.012 : director.way === "stage" ? 0.13 : 0.05) : t > 0.8; if (o.classList.contains("in") !== on) o.classList.toggle("in", on); const free = t > 0.72; if (o.classList.contains("free") !== free) o.classList.toggle("free", free); }
+function reveal(t) { const night = !!id && director.way === "stage" && director.mode === "object" && !calm && t > 0.08 && t < 0.54 ? (t < 0.4 ? "all" : "late") : ""; if (night !== (body.dataset.night || "")) { if (night) body.dataset.night = night; else delete body.dataset.night; } const dusk = !!id && !director.flat && /^(lamp|chandelier|sconce)$/.test(PIECES[id].kind) && t > 0.62 && director.mode !== "room"; if (dusk !== body.hasAttribute("data-dusk")) { body.toggleAttribute("data-dusk", dusk); body.style.setProperty("--paper", dusk ? engine.page(0.34) : ""); } const o = $("#object"), on = director.dir >= 0 ? t > (director.mode === "cross" ? 0.012 : director.way === "stage" ? 0.13 : 0.05) : t > 0.8; if (o.classList.contains("in") !== on) o.classList.toggle("in", on); const free = t > 0.72; if (o.classList.contains("free") !== free) o.classList.toggle("free", free); }
 
 const lineOf = (i, ...k) => el("div", { class: "s", style: `--i:${i}` }, ...k);
 function sheet() {
   const p = STOCK[id], P = PIECES[id], o = $("#object"), W = nameOf(id).split(" ");
   const hold = el("button", { class: "act", onclick: () => { toggle(id); updateHold(); } });
-  const names = { parts: say("Материалы", "Materials"), size: say("Размеры", "Dimensions"), finish: say("Цвет", "Colour"), photo: say("Фотография", "Photograph") }, tabs = P ? ["parts", "size", !director?.flat && P.finish && "finish", !director?.flat && !p.cat && "photo"].filter(Boolean) : [];
-  const others = companions(id);
+  const names = { parts: say("Материалы", "Materials"), size: say("Размеры", "Dimensions"), finish: say("Цвет", "Colour"), photo: say("Фотография", "Photograph") }, tabs = P ? [P.parts?.length && "parts", P.size && "size", !director?.flat && P.finish && "finish", !director?.flat && !p.nophoto && !p.cat && "photo"].filter(Boolean) : [];
+  const others = house && !first.ids.includes(id) ? house.near(id) : companions(id);
   o.classList.remove("in", "free"); o.replaceChildren(
     el("button", { class: "back s", style: "--i:0", onclick: back }, el("svg", { viewBox: "0 0 22 12", "aria-hidden": "true" }, el("path", { d: "M22 6H1M6 1 1 6l5 5" })), its(room)),
     el("p", { class: "who s", style: "--i:1" }, [p.maker || its(room), id].join("  ·  ")),
@@ -213,11 +247,18 @@ function sheet() {
     el("p", { class: "price s", style: "--i:3" }, el("b", {}, priceOf(id)), p.eur && el("span", {}, eur(p.eur)), p.kzt && p.qty > 1 && el("span", {}, say("за штуку", "each"))),
     el("p", { class: "stock s", style: "--i:4" }, p.qty ? say(`${p.qty} в наличии в Алматы`, `${p.qty} in stock in Almaty`) : say("Наличие уточняется", "Availability to be confirmed")),
     el("div", { class: "acts s", style: "--i:5" }, hold, p.kzt ? el("button", { class: "act quiet", onclick: buy }, say("Купить онлайн", "Buy online")) : el("a", { class: "act quiet", href: wa([id]), target: "_blank", rel: "noopener" }, say("Узнать цену", "Ask for price"))),
-    ...(tabs.length ? [el("div", { class: "tabs s", style: "--i:7" }, tabs.map((k) => el("button", { "data-tab": k, "aria-expanded": "false", onclick: () => show(tab === k ? null : k) }, names[k])))] : []),
+    ...(P?.finish && !director?.flat ? [el("div", { class: "tabs s", style: "--i:7" }, el("button", { "data-tab": "finish", "aria-expanded": "false", onclick: () => show(tab === "finish" ? null : "finish") }, names.finish))] : []),
+    passportOf(tabs),
     el("div", { class: "tab s", style: "--i:8", id: "tab" }),
     el("p", { class: "fine s", style: "--i:9" }, director?.flat ? say("В интерьере показана приблизительная модель.", "The room shows an approximate model.") : p.exact ? say("На модель наложена фотография самой вещи.", "The model carries a photograph of the piece itself.") : say("Модель сделана по фотографии и приблизительна. Судите о вещи по снимку.", "The model was made from the photograph and is approximate. Judge the piece by its photo."), " ", p.kzt && say("Цена в тенге предварительная.", "Tenge prices are provisional.")),
-    el("div", { class: "near", role: "group", "aria-label": say("Сочетается с", "Pairs well with") }, others.map((q) => el("button", { onclick: (e) => open(q, null, e.detail ? "" : "keys") }, el("img", { src: thumb(q), alt: "", width: 160, height: 110 }), el("span", {}, nameOf(q), el("span", {}, priceOf(q)))))));
+    el("div", { class: "near", role: "group", "aria-label": say("Сочетается с", "Pairs well with") }, others.map((q) => el("button", { onclick: (e) => open(q, null, e.detail ? "" : "keys") }, el("i", { class: "glow" }), el("img", q[0] === "F" ? { class: "cut", src: `${HOUSE}c/${q}.webp`, alt: "" } : { class: /^L131[23]$/.test(q) ? "flat oval" : "flat", src: `../house/p/${q}.webp`, alt: "" }), el("span", {}, nameOf(q), el("span", {}, priceOf(q)))))));
   o.hidden = false; o.scrollTop = 0; updateHold(); resting();
+}
+/** The four cards under the piece: sizes, material, photographs, maker. */
+function passportOf(tabs) {
+  const q = id, shots = tabs.includes("photo") || director?.flat ? pictures(q) : [], o = passport({ id: q, S: { cat: STOCK[q].cat, ...facts(q) }, el, say, HERE: HOUSE, live: !director?.flat, shown: ruled, thumbs: shots.map((x) => x.small || x.src), count: director?.flat ? 0 : shots.length,
+    near: () => { if (tabs.includes("parts")) show(tab === "parts" ? null : "parts"); }, open: () => show(tab === "photo" ? null : "photo"), lines: (on) => { ruled = on; store.set("dialin-lines", on); if (on && tab) show(null); ruler?.again(); director.need = true; } });
+  o.classList.add("s"); o.style.setProperty("--i", 6); return o;
 }
 /** With no tab open the space tells the basic facts. */
 function resting() {
@@ -233,9 +274,10 @@ function resting() {
       ...[]);
     return;
   }
-  $("#tab").replaceChildren(...[fact && el("p", {}, fact[0].toUpperCase() + fact.slice(1)), p.size ? el("p", { class: "dim" }, comma(p.size) + nb + (p.unit === "m" ? say("м", "m") : say("см", "cm"))) : id !== "F3-010" && el("p", { class: "dim" }, say("Размер в списке не указан. Измерим по вашей просьбе.", "The list gives no size. We will measure it if you ask.")), note && el("p", { class: "dim" }, note), P.more && el("p", {}, el("a", { href: P.more.href }, its(P.more)))].filter(Boolean));
+  $("#tab").replaceChildren(...[P.seen && el("p", { class: "seen" }, its(P.seen)), fact && el("p", {}, fact[0].toUpperCase() + fact.slice(1)), p.size ? el("p", { class: "dim" }, comma(p.size) + nb + (p.unit === "m" ? say("м", "m") : say("см", "cm"))) : id !== "F3-010" && el("p", { class: "dim" }, say("Размер в списке не указан. Измерим по вашей просьбе.", "The list gives no size. We will measure it if you ask.")), note && el("p", { class: "dim" }, note), P.more && el("p", {}, el("a", { href: P.more.href }, its(P.more)))].filter(Boolean));
 }
 function show(k) {
+  if (k === "size") { ruled = true; ruler?.again(); k = null; }
   tab = k; body.dataset.tab = k || ""; $$("button[data-tab]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.tab === k))); const P = PIECES[id], p = STOCK[id], t = $("#tab"); $(".print:not(.big)")?.remove(); $("#lines").replaceChildren(); shown = performance.now(); director.keep(0.8); measure();
   if (!k) { director.detail(null); return resting(); }
   if (k === "parts") return choosePart(part);
@@ -247,7 +289,7 @@ function show(k) {
 const refocus = () => $("#tab [aria-pressed=true]")?.focus({ preventScroll: true });
 function choosePart(i) {
   part = i; const P = PIECES[id], q = P.parts[i], t = $("#tab"), held = t.contains(document.activeElement); shown = performance.now(); director.detail(q);
-  t.replaceChildren(el("div", { class: "parts" }, P.parts.map((r, j) => el("button", { "aria-pressed": String(j === i), onclick: () => choosePart(j) }, its(r)))), el("p", {}, its(q.list)), el("p", { class: "dim" }, its(q.seen))); if (held) refocus();
+  t.replaceChildren(el("div", { class: "parts" }, P.parts.map((r, j) => el("button", { "aria-pressed": String(j === i), onclick: () => choosePart(j) }, its(r)))), ...[its(q.list) && el("p", {}, its(q.list)), its(q.seen) && el("p", { class: "dim" }, its(q.seen))].filter(Boolean)); if (held) refocus();
 }
 /** Paint the table white, as the list has it, or dark, as the photograph has it. */
 function paint() {
@@ -269,7 +311,7 @@ function sizeLines() {
 const NS = "http://www.w3.org/2000/svg", put = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
 function draw() {
   const g = $("#lines"), k = Math.min(1, (performance.now() - shown) / 900); if (!id || !tab || director.mode !== "object" || director.dir < 0) { if (g.firstChild) g.replaceChildren(); return; }
-  if (tab === "size" && PIECES[id].size) {
+  if (tab === "never") { // the size lines are drawn by passport.js
     const out = []; sizeLines().forEach(([A, B, n], i) => { const e = calm ? 1 : ramp(0.12 * i + 0.1, 0.12 * i + 0.75, k), a = director.project(A), b = director.project(B), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, tx = (-dy / l) * 6, ty = (dx / l) * 6; if (e <= 0) return;
       out.push(put("line", { x1: mx - (dx / 2) * e, y1: my - (dy / 2) * e, x2: mx + (dx / 2) * e, y2: my + (dy / 2) * e })); if (e > 0.96) for (const q of [a, b]) out.push(put("line", { x1: q.x - tx, y1: q.y - ty, x2: q.x + tx, y2: q.y + ty })); const t = put("text", { x: mx, y: my, opacity: ramp(0.4, 1, e) }); t.textContent = comma(n); out.push(t); });
     g.replaceChildren(...out); if (k < 1) director.need = true;
@@ -281,7 +323,7 @@ function draw() {
 
 /* ---- side panel ---- */
 const side = $("#side"), close = () => side.close(), panel = (title, ...k) => { side.classList.remove("collection"); side.setAttribute("aria-label", title); side.replaceChildren(el("button", { class: "x", "aria-label": say("Закрыть", "Close"), onclick: close }), el("h2", {}, title), ...k.flat().filter(Boolean)); if (!side.open) side.showModal(); side.scrollTop = 0; };
-const row = (q, go) => el(go ? "button" : "div", { class: "row", onclick: go || (() => {}) }, el("img", { src: PIECES[q] ? `w/thumb-${q}.webp` : STOCK[q] ? `../house/p/${q}.webp` : "../logo/mark-gold.svg", alt: "" }), el("span", {}, el("b", {}, STOCK[q] ? nameOf(q) : q.startsWith("cloth:") ? `Frette ${q.slice(6)}` : say("Ковёр ", "Carpet ") + q), el("span", {}, STOCK[q] ? priceOf(q) : say("Из другого раздела", "From another section"))));
+const row = (q, go) => el(go ? "button" : "div", { class: "row", onclick: go || (() => {}) }, el("img", { src: STOCK[q]?.thumb && !first.ids.includes(q) ? STOCK[q].thumb : PIECES[q] ? `w/thumb-${q}.webp` : STOCK[q] ? `../house/p/${q}.webp` : "../logo/mark-gold.svg", alt: "" }), el("span", {}, el("b", {}, STOCK[q] ? nameOf(q) : q.startsWith("cloth:") ? `Frette ${q.slice(6)}` : say("Ковёр ", "Carpet ") + q), el("span", {}, STOCK[q] ? priceOf(q) : say("Из другого раздела", "From another section"))));
 function collectionPanel(title, ...content) {
   panel(title, ...content);
   side.classList.add("collection");
@@ -289,6 +331,7 @@ function collectionPanel(title, ...content) {
   side.prepend(heading);
 }
 function roomMenu() {
+  if (house) return house.menu();
   const links = Object.entries(rooms).map(([key, r]) =>
     el("a", { href: roomURL(key, lang), "aria-current": key === current ? "page" : null },
       el("img", { src: interior(key), alt: "" }), el("span", {}, its(r)), el("small", {}, String(r.ids.length).padStart(2, "0"))));
@@ -299,24 +342,24 @@ function all() {
   const grid = el("div", { class: "piece-grid" });
   const filters = el("div", { class: "filters" });
   function render(whole) {
-    const ids = whole ? [...roomOf.keys()] : room.ids;
+    const ids = !whole ? room.ids : house ? house.rooms.flatMap((r) => r.lines.filter((q) => STOCK[q])) : [...roomOf.keys()], roomName = (q) => its(house?.rooms.find((r) => r.lines.includes(q)) || rooms[roomOf.get(q)] || room);
     $$("button", filters).forEach((b, i) => b.setAttribute("aria-pressed", String(i === Number(whole))));
     grid.replaceChildren(...ids.map(q => {
-      const p = STOCK[q], r = rooms[roomOf.get(q)];
-      const maker = whole ? its(r) : p.maker || q;
+      const p = STOCK[q];
+      const maker = whole ? roomName(q) : p.maker || q;
       return el("button", { "data-piece": q, onclick: e => { close(); open(q, null, e.detail ? "" : "keys"); } },
         el("span", { class: "mount" }, el("img", { src: thumb(q), alt: "", loading: "lazy" })),
         el("small", {}, maker), el("b", {}, nameOf(q)), el("span", {}, priceOf(q)));
     }));
   }
   if (Object.keys(rooms).length > 1) filters.append(el("button", { onclick: () => render(false) }, its(room), " · ", room.ids.length),
-    el("button", { onclick: () => render(true) }, say("Весь дом", "Whole house"), " · ", roomOf.size));
+    el("button", { onclick: () => render(true) }, say("Весь дом", "Whole house"), " · ", house ? house.rooms.reduce((n, r) => n + r.lines.filter((q) => STOCK[q]).length, 0) : roomOf.size));
   render(false);
   collectionPanel(say("Все предметы", "All pieces"), filters, grid,
     el("p", { class: "fine" }, say("Модели приблизительны. Цены в тенге предварительные.", "Models are approximate. Tenge prices are provisional.")));
 }
 function picks() {
-  const ids = [...picked], sum = ids.reduce((s, q) => s + (STOCK[q]?.kzt || 0), 0), open_ = ids.filter((q) => !STOCK[q]?.kzt).length; panel(say("Подборка", "Selection"), ids.length ? el("ul", {}, ids.map((q) => el("li", {}, row(q, roomOf.has(q) && ((e) => { close(); open(q, null, e.detail ? "" : "keys"); })), el("button", { class: "drop", "aria-label": `${say("Убрать", "Remove")}: ${STOCK[q] ? nameOf(q) : q}`, onclick: () => { toggle(q); picks(); if (id === q) updateHold(); } }, say("Убрать", "Remove"))))) : el("p", {}, say("Нажмите на вещь в комнате и отложите её. Она появится здесь.", "Choose a piece in the room and hold it. It will appear here.")),
+  const ids = [...picked], sum = ids.reduce((s, q) => s + (STOCK[q]?.kzt || 0), 0), open_ = ids.filter((q) => !STOCK[q]?.kzt).length; panel(say("Подборка", "Selection"), ids.length ? el("ul", {}, ids.map((q) => el("li", {}, row(q, (roomOf.has(q) || house?.rooms.some((r) => r.lines.includes(q))) && ((e) => { close(); open(q, null, e.detail ? "" : "keys"); })), el("button", { class: "drop", "aria-label": `${say("Убрать", "Remove")}: ${STOCK[q] ? nameOf(q) : q}`, onclick: () => { toggle(q); picks(); if (id === q) updateHold(); } }, say("Убрать", "Remove"))))) : el("p", {}, say("Нажмите на вещь в комнате и отложите её. Она появится здесь.", "Choose a piece in the room and hold it. It will appear here.")),
     sum > 0 && el("p", { class: "sum" }, el("span", {}, open_ ? say("Итого, где цена известна", "Total of the prices known") : say("Итого", "Total")), el("span", {}, kzt(sum))), sum > 0 && open_ > 0 && el("p", { class: "fine" }, say(`Не вошло в сумму, цена по запросу: ${open_}`, `Not in this sum, price on request: ${open_}`)), ids.length > 0 && el("a", { class: "act", href: wa(ids), target: "_blank", rel: "noopener" }, say("Отправить подборку в WhatsApp", "Send the selection on WhatsApp")), ids.length > 0 && el("p", { class: "fine" }, say("Это макет сайта, бронь пока не отправляется в салон.", "This is a mock-up of the site, so holds do not reach the showroom yet.")));
 }
 function buy() {
@@ -330,7 +373,7 @@ function updateHold() {
   button.setAttribute("aria-pressed", String(picked.has(id)));
 }
 function ways() {
-  const W = { drawing: [say("Чертёж", "Drawing"), say("Комната превращается обратно в рисунок архитектора, линии гаснут. Моя рекомендация.", "The room turns back into the architect's drawing, then the lines fade. My recommendation.")], light: [say("Свет", "Light"), say("Дневной свет заливает комнату, пока не останется слоновая кость.", "Daylight floods the room until only ivory is left.")], stage: [say("Сцена", "Stage"), say("В зале гаснет свет, вещь остаётся в луче, потом открывается белая сцена.", "The house lights go down, the piece stays in its beam, then the ivory stage opens.")] };
+  const W = { drawing: [say("Чертёж", "Drawing"), say("Комната превращается обратно в рисунок архитектора, линии гаснут.", "The room turns back into the architect's drawing, then the lines fade.")], light: [say("Свет", "Light"), say("Дневной свет заливает комнату, пока не останется слоновая кость.", "Daylight floods the room until only ivory is left.")], stage: [say("Сцена", "Stage"), say("В зале гаснет свет, вещь остаётся в луче, потом открывается белая сцена.", "The house lights go down, the piece stays in its beam, then the ivory stage opens.")] };
   panel(say("Как комната уступает место вещи", "How the room makes way for a piece"), Object.entries(W).map(([k, [a, b]]) => el("button", { class: "way", onclick: () => { close(); director.way = k; if (id) { director.t = 0; back(); } setTimeout(() => open("F3-006"), 350); } }, el("b", {}, a, director.way === k && el("i", {}, say("включён", "active"))), el("span", {}, b))));
 }
 
@@ -351,16 +394,16 @@ function listen() {
   canvas.addEventListener("pointermove", (e) => {
     if (!director) return;
     if (e.pointerType === "mouse") director.pointer(e.clientX, e.clientY); const p = P.get(e.pointerId);
-    if (!p) { if (director.mode === "room" && e.pointerType === "mouse") { const q = inside(e) ? director.pick(e.clientX, e.clientY) : null; director.touch(q); body.toggleAttribute("data-over", !!q); } return; }
+    if (!p) { if (director.mode === "room" && e.pointerType === "mouse") { const other = inside(e) && touch?.over(e.clientX, e.clientY), q = inside(e) && !other ? director.pick(e.clientX, e.clientY) : null; director.touch(q); body.toggleAttribute("data-over", !!(q || other)); } return; }
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) director.wheel((pinch - d) * (director.mode === "room" ? -2 : 5)); pinch = d; return; }
     moved += Math.abs(dx) + Math.abs(dy); if (moved > 5) { director.drag(dx, dy); hint(); }
   });
-  const up = (e) => { if (!P.delete(e.pointerId)) return; pinch = 0; if (!P.size) delete body.dataset.hold; if (e.type === "pointerup" && moved <= 5 && !P.size && inside(e) && (director.mode === "room" || (director.mode === "enter" && director.t > 0.6))) { const q = director.pick(e.clientX, e.clientY); if (q) open(q); } };
+  const up = (e) => { if (!P.delete(e.pointerId)) return; pinch = 0; if (!P.size) delete body.dataset.hold; if (e.type === "pointerup" && moved <= 5 && !P.size && inside(e) && (director.mode === "room" || (director.mode === "enter" && director.t > 0.6))) { if (touch?.tap(e.clientX, e.clientY)) return; const q = director.pick(e.clientX, e.clientY); if (q) open(engine.pieces.get(q).twin || q); } else if (e.type === "pointerup" && moved <= 5 && director.mode === "walk") director.turnRound(); };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up); canvas.addEventListener("pointerleave", () => { if (director && !P.size) director.touch(null); });
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (!director) return; director.wheel(e.deltaMode ? e.deltaY * 30 : e.deltaY); hint(); }, { passive: false }); canvas.addEventListener("dblclick", () => { if (director.mode === "object") director.detail(null); });
   addEventListener("keydown", (e) => { if (!director || side.open || $("#zoom").open || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "Escape") { if (tab) show(null); else back(); } const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; if (director.mode === "room" && d[0]) director.go(Math.round(director.rail.goal) + d[0]); else if (director.mode === "object") director.drag(d[0] * 46, d[1] * 30); else return; e.preventDefault(); });
 }
 const inside = (e) => { const R = director.room; return e.clientX > R.l && e.clientX < R.r && e.clientY > R.t && e.clientY < R.b; };
-function texts() { document.documentElement.lang = lang; $("#room").setAttribute("aria-label", its(room)); title(); $$("[data-ru]").forEach((e) => { e.textContent = e.dataset[lang]; }); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); }
+function texts() { document.documentElement.lang = lang; $("#room").setAttribute("aria-label", its(room)); title(); $$("[data-ru]").forEach((e) => { e.textContent = e.dataset[lang]; }); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); touch?.words(); }
 window.id_reset = () => { if (!id) return; id = null; tab = null; director.mode = "room"; director.id = null; director.dir = 0; director.t = 0; director.near.set(0); $(".print")?.remove(); $("#lines").replaceChildren(); };
 Object.assign(window, { open_: open, back_: back, show_: show, marks_: marks }); start();

@@ -54,7 +54,7 @@ export const PIECES = {
   },
   "F3-010": {
     kind: "lamp", mark: [0, 0, 1.12], art: "CL2C h175",
-    size: { z: "175", at: 1.75 }, sizeNote: { ru: "В списке: H.175 и 50 × 30. Высота 175 см. К чему относятся 50 × 30, там не сказано, уточним в салоне.", en: "In the list: H.175 and 50 × 30. It is 175 cm high. The list does not say what 50 × 30 refers to; the showroom will confirm it." },
+    size: { z: "175", at: 1.75 }, sizeNote: { ru: "В списке: H.175 и 50 × 30. По чертежу Maxalto (Leukon CL2) 50 × 30 см занимает основание, а высота там 166 см. Точную высоту уточним в салоне.", en: "In the list: H.175 and 50 × 30. In Maxalto's drawing (Leukon CL2) 50 × 30 cm is the foot, and the height there is 166 cm. The showroom will confirm the exact height." },
     parts: [
       { at: [0, -0.1, 1.68], turn: 16, pitch: 4, dist: 0.95, ru: "Абажур", en: "Shade", list: { ru: "В списке: «абажур новый». Материал не указан.", en: "In the list: “new shade”. The material is not given." }, seen: { ru: "На фото: светлый прямоугольный абажур.", en: "In the photo: a pale, rectangular shade." } },
       { at: [0, 0, 0.06], turn: 16, pitch: 20, dist: 0.7, ru: "Хром", en: "Chrome", list: { ru: "В списке: Chrom.", en: "In the list: Chrom." }, seen: { ru: "На фото: плоская полированная стойка и плоское зеркальное основание.", en: "In the photo: a flat polished column and a flat, mirror-like foot." } },
@@ -83,3 +83,13 @@ export const PIECES = {
   },
 };
 export const ORDER = ["F3-006", "F3-005", "F3-014", "F3-010", "F3-007", "F3-002", "L1295", "L1332", "L1313"];
+
+/** What can be dressed in a fabric from the stock: the surfaces of each thing, and where the curtains hang. */
+export const DRESS = {
+  curtains: { ru: "Шторы", en: "Curtains", own: { ru: "Шторы комнаты", en: "The room's curtains" }, mats: ["drape cloth (0.62, 0.55, 0.44)"], at: [10.9, 6.8, 1.9], far: 9.5,
+    windows: [[7.93, 6.82], [13.87, 6.82], [7.9, 0.18], [10.9, 0.18], [13.9, 0.18]].map(([x, y]) => ({ at: [x - 0.94, y, 1.75], lo: [x - 1.28, y - 0.16, 0], hi: [x + 1.28, y + 0.16, 3.7] })) },
+  sofa: { ru: "Диван", en: "Sofa", piece: "F3-005", mats: ["sofa body", "sofa welt", "sofa end cushion"], far: 2.6 },
+  cushions: { ru: "Подушки", en: "Cushions", piece: "F3-005", mats: ["sofa plum", "sofa throw", "sofa throw piping"], far: 2.6 },
+  chair: { ru: "Кресло", en: "Armchair", piece: "F3-006", mats: ["kalos linen", "kalos welt"], far: 1.5 },
+  pouf: { ru: "Пуф", en: "Footrest", piece: "F3-007", mats: ["kalos pouf top", "kalos pouf side", "kalos welt"], far: 1.1 },
+};

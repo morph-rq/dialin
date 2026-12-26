@@ -1,13 +1,16 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>addEventListener("error",e=>{const s=e.target;if(!(s&&(s.tagName==="SCRIPT"&&s.src||s.tagName==="LINK"&&s.rel==="stylesheet"&&!/fonts/.test(s.href))))return;try{const[t,n]=JSON.parse(sessionStorage.getItem("dialin-lost")||"[0,0]"),y=Date.now()-t<6e4;if(y&&n>3)return;sessionStorage.setItem("dialin-lost",JSON.stringify([y?t:Date.now(),y?n+1:1]))}catch{return}clearTimeout(window.lost_);window.lost_=setTimeout(()=>location.reload(),350)},true)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dialin, ковёр в масштабе</title>
 <link rel="preload" href="demo/lib/cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="demo/lib/fonts.css">
 <link rel="icon" href="logo/mark-gold.svg">
-<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="look.css"><link rel="stylesheet" href="top.css">
+<link rel="expect" href="#plan" blocking="render">
 <style>
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 :root{--gut:clamp(1.2rem,4vw,4rem)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--sheet);color:var(--ink);font:400 1rem/1.45 var(--text);display:grid;grid-template:auto 1fr auto auto/minmax(0,1fr) 24rem;min-height:100dvh}
@@ -15,7 +18,7 @@ button,a,input{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 h1,h2,p,dl,dd,ul,fieldset,legend{margin:0;padding:0}ul{list-style:none}fieldset{border:0;min-width:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-header{grid-column:1/-1;display:flex;align-items:center;gap:clamp(14px,3vw,48px);padding:0 var(--gut);height:72px}
+header{grid-column:1/-1}
 .plan{position:relative;min-height:0;min-width:0;overflow:hidden}
 .plan svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;user-select:none}
 .wall{fill:url(#hatch);stroke:var(--ink);stroke-width:2.2}
@@ -40,26 +43,26 @@ h1{font:var(--thin) clamp(2rem,2.6vw,2.6rem)/1.1 var(--display);letter-spacing:-
 .sizes{display:flex;gap:1rem}
 .sizes label{display:block;flex:1;color:var(--soft);font-size:.92rem}
 .sizes input{display:block;width:100%;margin-top:.25rem;border:0;border-bottom:1px solid var(--ink);background:none;padding:.3rem 0;font-size:1.5rem;font-weight:300;border-radius:0;color:var(--ink)}
-.kinds{display:flex;gap:0;border:1px solid var(--ink)}
+.kinds{display:flex;gap:0;border:1px solid var(--line)}
 .kinds label{flex:1;text-align:center;position:relative}
-.kinds label+label{border-left:1px solid var(--ink)}
+.kinds label+label{border-left:1px solid var(--line)}
 .kinds input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 .kinds span{display:block;padding:.6rem .2rem}
 .kinds input:checked+span{background:var(--ink);color:var(--paper)}
 .kinds input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
-.stamp{margin-top:auto;border:2px solid var(--ink);background:var(--paper)}
+.stamp{margin-top:auto;border:1px solid var(--line);background:var(--paper)}
 .stamp dl{display:grid;grid-template-columns:1fr 1fr}
-.stamp dl>div{padding:.5rem .8rem;border-top:1px solid var(--ink)}
-.stamp dl>div:nth-child(odd){border-right:1px solid var(--ink)}
+.stamp dl>div{padding:.5rem .8rem;border-top:1px solid var(--line)}
+.stamp dl>div:nth-child(odd){border-right:1px solid var(--line)}
 .stamp dt{font-size:.8rem;color:var(--soft)}.stamp dd{margin:0}
 .stamp .head{padding:.7rem .8rem}
 .stamp h2{font:400 1.2rem/1.3 var(--display)}
 .stamp .price{font-size:1.6rem;font-weight:300;white-space:nowrap}
-.fit{padding:.7rem .8rem;border-top:1px solid var(--ink);min-height:4.4rem}
+.fit{padding:.7rem .8rem;border-top:1px solid var(--line);min-height:4.4rem}
 .fit.bad{color:var(--bad)}
-.acts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink)}
+.acts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
 .acts>*{padding:.8rem;text-align:center;text-decoration:none;min-height:3rem}
-.acts>*+*{border-left:1px solid var(--ink)}
+.acts>*+*{border-left:1px solid var(--line)}
 .acts .main{background:var(--ink);color:var(--paper);grid-column:1/-1;border:0}
 .acts button:first-of-type{border-left:0}
 .acts>*:hover{text-decoration:underline;text-underline-offset:.3em}
@@ -73,7 +76,6 @@ h1{font:var(--thin) clamp(2rem,2.6vw,2.6rem)/1.1 var(--display);letter-spacing:-
 .note{grid-column:1/-1;padding:.3rem var(--gut) .9rem;font-size:.84rem;color:var(--soft);max-width:70rem}
 @media (max-width:900px){
   body{display:flex;flex-direction:column}.plan{order:1;flex:none}.tray{order:2}aside{order:3}.note{order:4}
-  header{height:64px}
   aside{padding:1.4rem var(--gut)}
   .intro{padding:1.3rem var(--gut) .4rem}
   .plan{height:min(62svh,92vw)}
@@ -86,7 +88,11 @@ h1{font:var(--thin) clamp(2rem,2.6vw,2.6rem)/1.1 var(--display);letter-spacing:-
 <link rel="apple-touch-icon" href="demo/icon-180.png"><link rel="manifest" href="demo/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin">
 </head>
 <body>
-<header></header>
+<header class="top" id="top">
+<a class="logo" href="index.html" aria-label="Dialin"><img src="logo/wordmark.svg" alt="Dialin" width="541" height="175"></a>
+<nav class="links" aria-label="Разделы" data-ru-label="Разделы" data-en-label="Sections"><a href="index.html" data-ru="Дом" data-en="House">Дом</a><a href="residence/index.html" data-ru="Гостиная" data-en="Living room">Гостиная</a><a href="atelier/index.html" data-ru="Ателье" data-en="Atelier">Ателье</a><a href="robes/index.html" data-ru="Халаты" data-en="Robes">Халаты</a><a href="scale.html" aria-current="page" data-ru="Ковры" data-en="Carpets">Ковры</a></nav>
+<div class="tools"><span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span><a id="picks" href="selection.html"><span data-ru="Подборка" data-en="Selection">Подборка</span> <b data-count></b></a></div>
+</header>
 <div class="plan"><svg id="plan" role="group" data-ru-label="План комнаты с ковром" data-en-label="Room plan with a carpet">
   <defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" style="fill:var(--sheet)"/><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--ink)" stroke-width="2.4"/></pattern></defs>
   <g id="room"></g><g id="rug" class="rug" tabindex="0" role="button" data-ru-label="Ковёр. Стрелки двигают на 10 см, R поворачивает." data-en-label="Carpet. Arrow keys move it by 10 cm, R turns it."></g><g id="furn"></g><g id="dims" pointer-events="none"></g>
@@ -105,7 +111,7 @@ h1{font:var(--thin) clamp(2rem,2.6vw,2.6rem)/1.1 var(--display);letter-spacing:-
 </aside>
 <ul class="tray" data-ru-label="Ковры в наличии, все в одном масштабе" data-en-label="Carpets in stock, all at one scale"></ul>
 <p class="note" data-ru="Здесь 8 ковров из 44, которые есть в салоне: у них есть подробные снимки. Цены предварительные, по курсу на 2 ноября 2026 года." data-en="These are 8 of the 44 carpets in the showroom, the ones with detailed photographs. Prices are provisional, at the exchange rate of 2 November 2026."></p>
-<script src="data.js"></script><script src="kit.js"></script><script src="menu.js"></script><script src="look.js" data-page="scale"></script>
+<script src="data.js"></script><script src="kit.js"></script><script src="look.js" data-page="scale"></script>
 <script>
 const $ = (s) => document.querySelector(s), NS = 'http://www.w3.org/2000/svg', { money, num } = KIT, WALL = 24, M = 72;
 const svg = (tag, a = {}, text) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; return n; };

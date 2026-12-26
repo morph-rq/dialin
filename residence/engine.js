@@ -2,15 +2,16 @@
 // It knows nothing of clicks or prices; director.js tells it where the camera stands and what the light does.
 import * as T from "../demo/lib/three.module.min.js";
 import * as S from "./shaders.js";
+import { Lamp } from "./lamps.js";
 export { T };
 const V3 = T.Vector3, V4 = T.Vector4, { cos, sin, max, min, round, PI, hypot } = Math, rad = PI / 180;
 
 /* ---- files: small headers, deflated streams, differences instead of numbers (the other half is residence/web_pack.py) ---- */
 /** A file. When the line drops it is asked for again: one lost file must not cost the whole room. */
-export async function get(url, as) { for (let n = 0; ; n++) try { const r = await fetch(url); if (!r.ok) throw Object.assign(new Error(url + " " + r.status), { final: r.status < 500 && r.status !== 429 }); return await r[as](); } catch (e) { if (n > 3 || e.final) throw Object.assign(e, { lost: !e.final }); await new Promise((go) => { setTimeout(go, 500 * 2 ** n); addEventListener("online", go, { once: true }); }); } }
+export async function get(url, as, signal) { for (let n = 0; ; n++) try { const r = await fetch(url, { signal }); if (!r.ok) throw Object.assign(new Error(url + " " + r.status), { final: r.status < 500 && r.status !== 429 }); return await r[as](); } catch (e) { if (n > 3 || e.final || signal?.aborted) throw Object.assign(e, { lost: !e.final }); await new Promise((go) => { setTimeout(go, 500 * 2 ** n); addEventListener("online", go, { once: true }); }); } }
 const inflate = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
-export async function unpack(url) {
-  const b = await get(url, "arrayBuffer"), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {};
+export async function unpack(url, signal) {
+  const b = await get(url, "arrayBuffer", signal), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), out = {};
   await Promise.all(Object.entries(head.streams).map(async ([k, s]) => { out[k] = decode(await inflate(new Uint8Array(b, 4 + n + s.at, s.len)), s, head); }));
   return { head, ...out };
 }
@@ -29,19 +30,19 @@ export async function picture(url, { srgb = false, repeat = false, mips = true, 
 }
 export const flat = (r, g, b, srgb) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true; return t; };
 
-export const QUALITY = [ // weak chip, normal, strong; face: points of the canvas per point of the page, dpr: points the room itself is drawn with, most: and never more than this many in all
-  { name: "light", face: 1.5, dpr: 1, most: 2.1e6, samples: 2, sun: 2048, key: 768, taps: 7, bloom: 3, glass: 0, lens: 5, step: 1.6, rest: 12 },
-  { name: "normal", face: 1.5, dpr: 1.5, most: 4.5e6, samples: 4, sun: 3072, key: 1024, taps: 10, bloom: 4, glass: 0.35, lens: 9, step: 1.3, rest: 24 },
-  { name: "full", face: 2, dpr: 2, most: 8.5e6, samples: 4, sun: 4096, key: 1536, taps: 14, bloom: 5, glass: 0.5, lens: 12, step: 1.0, rest: 40 },
+export const QUALITY = [ // weak chip, normal, strong; face: points of the canvas per point of the page, dpr: points the room itself is drawn with while something moves, most: and never more than this many in all; still, calm: the same as soon as it stands still
+  { name: "light", face: 2, dpr: 1, most: 2.1e6, still: 1.5, calm: 2.6e6, samples: 2, sun: 2048, key: 768, taps: 7, bloom: 3, glass: 0, lens: 5, step: 1.6, rest: 12 },
+  { name: "normal", face: 2, dpr: 1.5, most: 4.5e6, still: 2, calm: 5.5e6, samples: 4, sun: 3072, key: 1024, taps: 10, bloom: 4, glass: 0.35, lens: 9, step: 1.3, rest: 24 },
+  { name: "full", face: 2, dpr: 2, most: 8.5e6, still: 2, calm: 8.5e6, samples: 4, sun: 4096, key: 1536, taps: 14, bloom: 5, glass: 0.5, lens: 12, step: 1.0, rest: 40 },
 ];
 const SUN = { az: 20 * rad, el: 29 * rad, power: 11, color: [1, 0.89, 0.74] };
 const DOORS = { hall: { x: 6.4, side: -1 }, dining: { x: 15.4, side: 1 } }; // the arches to the neighbouring rooms: at y 0.8 to 2.7, up to 4 m high
 const ROOM = { lo: [6.4, 0, 0], hi: [15.4, 7, 4.2], eye: [10.9, 3.3, 1.35] };
 
 export class Engine {
-  constructor(canvas, base = "w/") {
-    this.canvas = canvas; this.base = base; this.pieces = new Map(); this.statics = []; this.level = 1; this.turned = new Set(); this.apart = new Set();
-    const gl = this.gl = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
+  constructor(canvas, base = "w/", screenDepth = false) {
+    this.canvas = canvas; this.base = base; this.pieces = new Map(); this.statics = []; this.level = 1; this.turned = new Set(); this.apart = new Set(); this.lamps = []; this.here = ROOM; // here: the walls between which the camera stands
+    const gl = this.gl = new T.WebGLRenderer({ canvas, antialias: screenDepth && devicePixelRatio < 1.5, alpha: false, depth: screenDepth, stencil: false, powerPreference: "high-performance" });
     if (!gl.capabilities.isWebGL2 || !gl.extensions.has("EXT_color_buffer_float")) throw new Error("no float targets");
     gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; gl.autoClear = false; gl.info.autoReset = false; gl.debug.checkShaderErrors = !!new URLSearchParams(location.search).get("debug");
     const who = gl.getContext().getExtension("WEBGL_debug_renderer_info"), chip = who ? String(gl.getContext().getParameter(who.UNMASKED_RENDERER_WEBGL)) : ""; this.chip = chip; this.D = /Direct3D|D3D/.test(chip) ? { D3D: 1 } : {};
@@ -58,8 +59,10 @@ export class Engine {
       uDay: u(1), uEve: u(0), uBoxLo: u(new V3(...ROOM.lo)), uBoxHi: u(new V3(...ROOM.hi)), uBoxAt: u(new V3(...ROOM.eye)), uRoomLum: u(new T.Vector2(0.4, 0.15)),
       uWave: u([new V4(0, 0, 0, 0), new V4(0, 0, 0, 0)]), uWaveK: u([new V3(0.3, 0, 1), new V3(0.3, 0, 1)]), uGold: u(new V3(0.86, 0.6, 0.27)), uInk: u(0), uFlip: u(0), uRim: u(2.2), uDim: u(1), uHold: u(0), uHero: u(new V4()), uHang: u(new V4()), uArch: u(new V3(0.66, 1.08, 1.25)), uPage: u(1), uLamp: u(new V4()),
       uWeave: u(grey), uParquet: u(grey), uViewDay: u(white), uViewEve: u(white), uIvory: u(0), uCut: u(new V4(0, 0, 0, -1)), uNear: u(0), uBound: u(new V4(-1e3, 1e3, -1e3, 1e3)), uUnproject: u(new T.Matrix4()),
+      uLampAt: u([0, 1, 2].map(() => new V4(0, 0, 0, -99))), uLampNow: u([0, 1, 2].map(() => new V3())), uLampWas: u([0, 1, 2].map(() => new V3())), uOpenAir: u(new T.Vector2(0, 0)),
+      uOrder: u(new V4()), uOrderK: u(new T.Vector2(0.1, 0)), uSide: u(0), uIsle: u(new V4()), uIsleK: u(0), uIris: u(new V4(0.5, 0.5, 1, 1)), uIrisK: u(new V3(2, 4, 0)),
     };
-    this.white = white; this.clear = one; this.dirty = true; this.rested = 0; this.frames = 0;
+    this.white = white; this.black = flat(0, 0, 0); this.clear = one; this.dirty = true; this.rested = 0; this.frames = 0;
     this.quadScene = new T.Scene(); this.quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.quad = new T.Mesh(g); this.quad.frustumCulled = false; this.quadScene.add(this.quad);
     const pass = (f, uniforms, extra = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: S.quadVertex, fragmentShader: f, uniforms, depthTest: false, depthWrite: false, ...extra });
@@ -94,6 +97,7 @@ export class Engine {
     const made = [...bodies.map((n) => step(unpack(url(n + ".bin"))).then((b) => this.addStatic(n, b))), ...lines.map((l) => step(unpack(url(`piece-${l}.bin`))).then((b) => this.addPiece(l, b)))];
     const small = get(url("small.json"), "json").then((o) => Promise.all(Object.entries(o).map(async ([n, data]) => [n, await picture(data, { srgb: true, max: 4 })]))).then(Object.fromEntries).catch(() => ({})); // carpet and paintings, small: something true to look at until the photographs arrive
     await Promise.all(first); await Promise.all(made); const soon = await small; for (const m of new Set(this.all().flatMap((o) => o.userData.mats || []))) if (soon[m.userData.photo]) m.uniforms.uPhoto.value = soon[m.userData.photo]; this.bindMaps(); const t0 = performance.now(); await this.prepare(); this.compiled = performance.now() - t0; this.dirty = this.sunDirty = true;
+    this.lamps = ["F3-010", "F3-010-2"].filter((id) => this.pieces.has(id)).map((id, n) => { const p = this.pieces.get(id).pos, l = new Lamp({ id, at: [p.x, p.y, 1.675], k: 0.32 }, n, U); this.pieces.get(id).lamp = l; return l; });
     this.later = this.loadRest(url, mirror, lm).catch((e) => console.warn("later files:", e));
     return this;
   }
@@ -112,7 +116,7 @@ export class Engine {
     }
     jobs.push(soft(picture(url("weave.webp"), { repeat: true }).then((t) => { U.uWeave.value = t; this.dirty = true; })), soft(picture(url("parquet.webp"), { repeat: true }).then((t) => { U.uParquet.value = t; this.dirty = true; })));
     await Promise.all(jobs); this.pictured = true;
-    try { await Promise.all([lm("living-flat", "eve"), lm("sides-flat", "eve"), lm("piece-L1295", "eve"), mirror("eve").then((t) => { U.uMirEve.value = t; }), picture(url("view-eve.webp")).then((t) => { U.uViewEve.value = t; })]);
+    try { await Promise.all([lm("living-flat", "eve"), lm("sides-flat", "eve"), lm("piece-L1295", "eve"), lm("living-flat", "lamps"), lm("piece-L1295", "lamps"), mirror("eve").then((t) => { U.uMirEve.value = t; }), picture(url("view-eve.webp")).then((t) => { U.uViewEve.value = t; })]);
     this.bindMaps(); this.evening = true; this.dirty = true; this.onEvening?.(); } catch (e) { console.warn("no evening:", e); }
     await Promise.all([...this.pieces].map(([l, p]) => soft((async () => { if (!p.twin) { p.under = await picture(url(`piece-${l}-floor.webp`), { mips: false }); for (const q of this.pieces.values()) if (q.twin === l) q.under = p.under; } })())));
   }
@@ -131,22 +135,23 @@ export class Engine {
     for (const o of this.pieces.get(line).meshes) if (o.material.userData.photo) { o.material.uniforms.uPhoto.value = t; this.dirty = true; }
   }
   all() { return [...this.statics, ...[...this.pieces.values()].flatMap((p) => p.meshes)]; }
-  bindMaps() { for (const o of this.all()) { const n = o.userData.body, u = o.material.uniforms; if (u.uLDay) { u.uLDay.value = this.maps[n + "-day"] || this.white; u.uLEve.value = this.maps[n + "-eve"] || this.white; } } }
+  bindMaps() { for (const o of this.all()) { const n = o.userData.body, u = o.material.uniforms; if (u.uLDay) { u.uLDay.value = this.maps[n + "-day"] || this.white; u.uLEve.value = this.maps[n + "-eve"] || this.white; if (u.uLLamps) u.uLLamps.value = this.maps[n + "-lamps"] || this.black; } } }
 
   geometry(b, names) {
     const A = (d, n, norm = true, k = n) => { const a = new T.InterleavedBuffer(d, k); return new T.InterleavedBufferAttribute(a, n, 0, norm); }, g = {};
     g.position = A(b.pos, 3, true, 4); if (b.nor) g.nor = A(b.nor, 2); if (b.uv) g.uv = A(b.uv, 2); if (b.luv) g.luv = A(b.luv, 2);
-    if (b[names[0]]) { g.day = A(b[names[0]], 3, true, 4); g.eve = A(b[names[1]], 3, true, 4); } if (b.open) g.open = A(b.open, 4); if (b.unit) g.unit = A(b.unit, 1); if (b.own) g.own = A(b.own, 3, true, 4); if (b.tint) g.tint = A(b.tint, 4);
+    if (b[names[0]]) { g.day = A(b[names[0]], 3, true, 4); g.eve = A(b[names[1]], 3, true, 4); } if (names[2] && b[names[2]]) g.lamps = A(b[names[2]], 3, true, 4); if (b.open) g.open = A(b.open, 4); if (b.unit) g.unit = A(b.unit, 1); if (b.own) g.own = A(b.own, 3, true, 4); if (b.tint) g.tint = A(b.tint, 4);
     return { g, index: new T.BufferAttribute(b.index, 1) };
   }
-  build(b, body, piece, names = ["day", "eve"]) {
+  /** w: the room to which this belongs, with its own surfaces (w.info.mats) and its own light (w.U); nothing: the living room. */
+  build(b, body, piece, names = ["day", "eve", "lamps"], w = this) {
     const { g, index } = this.geometry(b, names), h = b.head, lo = new V3(...h.streams.pos.lo), span = new V3(...h.streams.pos.span), out = [];
     const uvs = h.streams.uv && [...h.streams.uv.lo, ...h.streams.uv.span];
-    const runs = []; for (const r of h.runs) { const l = runs[runs.length - 1]; if (l && l.m === r.m && l.g !== "floor" && r.g !== "floor" && l.at + l.n === r.at) { l.n += r.n; l.lo = l.lo.map((v, i) => min(v, r.lo[i])); l.hi = l.hi.map((v, i) => max(v, r.hi[i])); } else runs.push({ ...r }); }
+    const runs = []; for (const r of h.runs) { const l = runs[runs.length - 1]; if (l && l.m === r.m && l.g !== "floor" && r.g !== "floor" && (l.g === r.g || !(l.g.startsWith("leaf") || r.g.startsWith("leaf"))) && l.at + l.n === r.at) { l.n += r.n; l.lo = l.lo.map((v, i) => min(v, r.lo[i])); l.hi = l.hi.map((v, i) => max(v, r.hi[i])); } else runs.push({ ...r }); }
     for (const run of runs) { let first = null; for (const r of piece || body === "blockers" ? [run] : this.parts(b, run, lo, span)) {
       const geo = new T.BufferGeometry(); for (const k in g) geo.setAttribute(k, g[k]); geo.setIndex(index); geo.setDrawRange(r.at, r.n);
       const c = r.lo.map((v, i) => (v + r.hi[i]) / 2); geo.boundingSphere = new T.Sphere(new V3(...c), hypot(...r.lo.map((v, i) => r.hi[i] - v)) / 2 + 0.02);
-      const m = first ? first.material : body === "blockers" ? this.plain() : this.surface(r.m, { lmap: !!g.luv, own: !!g.own, tint: !!g.tint, uv: !!g.uv && !(this.info.mats[r.m]?.t && !this.info.mats[r.m].u), piece, floor: r.g === "floor" });
+      const m = first ? first.material : body === "blockers" ? this.plain() : this.surface(r.m, { lmap: !!g.luv, own: !!g.own, tint: !!g.tint, lamps: !!g.lamps || (!!g.luv && (w !== this || body === "living-flat" || body === "piece-L1295") && !this.info.nolamps), uv: !!g.uv && !(w.info.mats[r.m]?.t && !w.info.mats[r.m].u), piece, floor: r.g === "floor" }, w);
       if (!first) { m.uniforms.uLo = { value: lo }; m.uniforms.uSpan = { value: span }; if (uvs && m.uniforms.uUv) m.uniforms.uUv.value.set(...uvs); if (h.spread && m.uniforms.uSpreadAt) { const [x0, y0, x1, y1] = h.spread; m.uniforms.uSpreadAt.value.set(x0, y0, 1 / (x1 - x0), 1 / (y1 - y0)); } }
       const o = new T.Mesh(geo, m); o.matrixAutoUpdate = false; o.userData = { body, mat: r.m, group: r.g, mats: [m], depth: first?.userData.depth || this.depth(lo, span, piece, !!g.tint), ink: body === "blockers" ? null : first?.userData.ink || this.pen(lo, span, piece, !!g.tint) }; o.renderOrder = m.transparent ? 9 : (piece ? 0 : /^(wall|ceiling)$/.test(r.g) ? 2 : r.g === "floor" ? 3 : 1) + (body.startsWith("sides") ? 4 : 0); // near things first, the neighbouring rooms last: what is hidden is not worked out
       out.push(o); first ??= o;
@@ -165,20 +170,21 @@ export class Engine {
     return out.filter((o) => o.n);
   }
   addStatic(body, b) { for (const o of this.build(b, body)) { if (body === "blockers") { o.userData.only = "shadow"; o.visible = false; } this.statics.push(o); this.scene.add(o); } }
-  addPiece(line, b) {
-    const at = this.info.place[line], make = (id, names, m, twin) => {
-      const group = new T.Group(); group.matrixAutoUpdate = false; const piece = { uIn: { value: 0 }, uGlow: { value: 0 }, uHold: { value: 0 }, uBulb: { value: 0 }, uWarm: { value: 0 }, uCome: { value: new V4(0, 1, 1, 0) }, uAway: { value: 0 }, uRigObj: { value: new T.Matrix4() }, uStageRot: { value: new T.Matrix3() } };
-      const meshes = this.build(b, "piece-" + line, piece, names); for (const o of meshes) { group.add(o); o.userData.id = id; } this.scene.add(group);
+  /** w: the room it stands in, as in build(); room: that room's name; hang: it hangs on a wall. */
+  addPiece(line, b, at = this.info.place[line], { w = this, room = null, hang = line.startsWith("L13"), id: own = line, more = [] } = {}) {
+    const make = (id, names, m, twin) => {
+      const group = new T.Group(); group.matrixAutoUpdate = false; const piece = { uIn: { value: 0 }, uGlow: { value: 0 }, uHold: { value: 0 }, uBulb: { value: 0 }, uBurn: { value: 0 }, uWarm: { value: 0 }, uCome: { value: new V4(0, 1, 1, 0) }, uAway: { value: 0 }, uOrder: { value: new V4() }, uOrderK: { value: new T.Vector2(0.1, 0) }, uSide: { value: 0 }, uRigObj: { value: new T.Matrix4() }, uStageRot: { value: new T.Matrix3() } };
+      const meshes = this.build(b, "piece-" + line, piece, names, w); for (const o of meshes) { group.add(o); o.userData.id = id; o.userData.room = room; } group.visible = !room; this.scene.add(group);
       const lo = b.head.runs.reduce((a, r) => a.map((v, i) => min(v, r.lo[i])), [1e4, 1e4, 1e4]), hi = b.head.runs.reduce((a, r) => a.map((v, i) => max(v, r.hi[i])), [-1e4, -1e4, -1e4]);
-      this.pieces.set(id, { id, line, twin, group, meshes, U: piece, home: m, turn: m.turn, pos: new V3(...m.at), lo, hi, floor: b.head.floor, hang: line.startsWith("L13"), rot: 0, under: null }); this.place(id);
+      this.pieces.set(id, { id, line, twin, group, meshes, U: piece, home: m, turn: m.turn, pos: new V3(...m.at), lo, hi, floor: b.head.floor, hang, room, stands: b.head.stands || "floor", rot: 0, under: null }); this.place(id);
     };
-    make(line, ["day", "eve"], { at: at.at, turn: at.turn * rad });
-    if (at.second) make(line + "-2", ["day-second", "eve-second"], { at: at.second.at, turn: at.second.turn * rad }, line);
+    make(own, ["day", "eve", "lamps"], { at: at.at, turn: at.turn * rad }); more.forEach((m, i) => make(`${own}-${i + 2}`, ["day", "eve", "lamps"].map((k) => `${k}-${i + 1}`), { at: m.at, turn: m.turn * rad }, own));
+    if (at.second) make(line + "-2", ["day-second", "eve-second", "lamps-second"], { at: at.second.at, turn: at.second.turn * rad }, line);
   }
-  /** Put a piece somewhere: turned by `turn` radians at `pos`. */
-  place(id, pos, turn) {
-    const p = this.pieces.get(id); if (pos) p.pos.copy(pos); if (turn != null) p.turn = turn; this.turned.add(id);
-    p.group.matrix.makeRotationZ(p.turn).setPosition(p.pos); p.group.matrixWorldNeedsUpdate = true; p.group.updateMatrixWorld(true);
+  /** Put a piece somewhere: turned by `turn` radians at `pos`; scale: larger or smaller than it is, only on the way from one piece to the next. */
+  place(id, pos, turn, scale) {
+    const p = this.pieces.get(id); if (pos) p.pos.copy(pos); if (turn != null) p.turn = turn; const k = (p.scale = scale ?? p.scale ?? 1); this.turned.add(id);
+    p.group.matrix.makeRotationZ(p.turn); if (k !== 1) p.group.matrix.multiply(new T.Matrix4().makeScale(k, k, k)); p.group.matrix.setPosition(p.pos); p.group.matrixWorldNeedsUpdate = true; p.group.updateMatrixWorld(true);
     const c = cos(p.turn), s = sin(p.turn); p.U.uStageRot.value.set(c, s, 0, -s, c, 0, 0, 0, 1);
   }
 
@@ -186,9 +192,9 @@ export class Engine {
   plain() { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: S.depthVertex, fragmentShader: S.depthFragment, uniforms: {} }); }
   depth(lo, span, piece, away) { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: piece ? { PIECE: 1, ...(away ? { AWAY: 1 } : {}) } : {}, vertexShader: S.depthVertex, fragmentShader: S.depthFragment, uniforms: { uLo: { value: lo }, uSpan: { value: span }, ...(piece ? { uCome: piece.uCome, uAway: piece.uAway } : {}) }, side: T.DoubleSide }); }
   pen(lo, span, piece, away) { return new T.RawShaderMaterial({ glslVersion: T.GLSL3, defines: away ? { ...this.D, AWAY: 1 } : this.D, vertexShader: S.inkVertex, fragmentShader: S.inkFragment, uniforms: { ...this.U, ...piece, uLo: { value: lo }, uSpan: { value: span } }, side: T.DoubleSide }); }
-  surface(name, { lmap, uv, piece, floor, own, tint }) {
-    const m = this.info.mats[name] || { c: [0.8, 0.8, 0.8], r: 0.6 }, D = { ...this.D }, u = { ...this.U, uColor: { value: new V3(...m.c) }, uRough: { value: m.r }, uMetal: { value: m.m || 0 }, uCoat: { value: m.k || 0 }, uSheen: { value: m.s || 0 }, uSpec: { value: m.q ?? 0.5 }, uBias: { value: 0 } }, tag = {};
-    if (lmap) { D.LMAP = 1; u.uLDay = { value: this.white }; u.uLEve = { value: this.white }; }
+  surface(name, { lmap, uv, piece, floor, own, tint, lamps }, w = this) {
+    const m = w.info.mats[name] || { c: [0.8, 0.8, 0.8], r: 0.6 }, D = { ...this.D }, u = { ...this.U, ...(w === this ? null : w.U), uColor: { value: new V3(...m.c) }, uRough: { value: m.r }, uMetal: { value: m.m || 0 }, uCoat: { value: m.k || 0 }, uSheen: { value: m.s || 0 }, uSpec: { value: m.q ?? 0.5 }, uBias: { value: 0 } }, tag = {};
+    if (lmap) { D.LMAP = 1; u.uLDay = { value: this.white }; u.uLEve = { value: this.white }; if (lamps) u.uLLamps = { value: this.black }; } if (lamps) D.LAMPS = 1;
     if (uv) { D.UV = 1; u.uUv = { value: new V4(0, 0, 1, 1) }; }
     if (piece) { D.PIECE = 1; Object.assign(u, piece); if (own) D.OWN = 1; if (tint) D.TINT = 1; if (m.l) { D.SPREAD = 1; u.uSpread = { value: flat(120, 120, 176, false) }; u.uSpreadOwn = { value: flat(0, 0, 0, false) }; u.uSpreadAt = { value: new V4(0, 0, 1, 1) }; tag.spread = true; } }
     if (m.t) { D.TILE = 1; u.uTile = { value: flat(...m.c.map((c) => round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055))), true) }; u.uTileSize = { value: m.ts }; tag.tile = m.t; }
@@ -215,22 +221,35 @@ export class Engine {
 
   /* ---- targets ---- */
   resize(w, h, level = this.level) {
-    this.level = level; const q = this.Q = QUALITY[level], have = devicePixelRatio || 1, face = min(have, q.face, Math.sqrt(9e6 / (w * h))), CW = max(2, round(w * face)), CH = max(2, round(h * face)), k = min(1, (min(have, q.dpr) * (this.scale || 1)) / face, Math.sqrt(q.most / (CW * CH))), W = max(2, round(CW * k)), H = max(2, round(CH * k));
-    this.css = [w, h]; this.dpr = face; this.fine = k * face; const page = CW !== this.CW || CH !== this.CH; if (!page && this.W === W && this.H === H && this.built === level) return; this.W = W; this.H = H; this.CW = CW; this.CH = CH; this.dirty = true;
-    this.U.uRes.value.set(W, H); this.P.final.uniforms.uRes.value.set(CW, CH); this.P.final.uniforms.uCrisp.value = max(0, min(0.3, (1 / k - 1) * 0.35));
-    for (const t of this.targets || []) t.dispose();
-    const rt = (a, b, o = {}) => new T.WebGLRenderTarget(max(1, round(a)), max(1, round(b)), { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...o });
-    this.main = rt(W, H, { samples: k < 0.8 ? 4 : q.samples, depthBuffer: true }); this.lines = null; // the layer for the pen comes when it is first needed
-    this.lens = rt(W / 2, H / 2); this.glow = []; for (let i = 0, a = W / 2, b = H / 2; i < q.bloom; i++, a /= 2, b /= 2) this.glow.push(rt(a, b));
-    this.glass = q.glass ? rt(W * q.glass, H * q.glass, { depthBuffer: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }) : null;
+    this.level = level; const q = this.Q = QUALITY[level], have = devicePixelRatio || 1, face = min(have, q.face, Math.sqrt(9e6 / (w * h))), CW = max(2, round(w * face)), CH = max(2, round(h * face)), page = CW !== this.CW || CH !== this.CH, share = (dpr, most) => min(1, min(have, dpr) / face, Math.sqrt(most / (CW * CH)));
+    this.css = [w, h]; this.dpr = face; this.CW = CW; this.CH = CH; this.P.final.uniforms.uRes.value.set(CW, CH); this.fast = share(q.dpr, q.most) * (this.scale || 1); this.calm = max(this.fast, share(q.still, q.calm));
+    if (page || this.built !== level || !this.sets) { for (const s of this.sets?.values() || []) this.release(s); this.sets = new Map(); this.W = 0; }
+    this.use(this.fast); const rt = this.target;
     // the canvas and the sum at rest belong to the page, not to the speed of the computer: a canvas that changes its size makes the browser stop for a tenth of a second
     if (page) { this.gl.setPixelRatio(1); this.gl.setSize(CW, CH, false); this.ldr?.dispose(); this.sum?.dispose(); this.ldr = rt(CW, CH); this.sum = rt(CW, CH); }
-    this.targets = [this.main, this.lens, ...this.glow, ...(this.glass ? [this.glass] : [])];
     if (this.built !== level) {
       for (const k of ["sun", "base", "key"]) { this[k + "Map"]?.dispose(); const n = q[k] || q.sun, hgt = k === "key" ? n : n * 0.4375, m = new T.WebGLRenderTarget(n, hgt, { type: T.FloatType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); m.depthTexture = new T.DepthTexture(n, hgt, T.UnsignedIntType); m.depthTexture.compareFunction = T.LessEqualCompare; m.depthTexture.minFilter = m.depthTexture.magFilter = T.LinearFilter; this[k + "Map"] = m;
         this.gl.setRenderTarget(m); this.gl.setClearColor(0xffffff, 1); this.gl.clear(true, true, false); } // a map nobody has drawn into yet would be refused
       Object.assign(this.U.uSunDepth, { value: this.sunMap.texture }); this.U.uSunTest.value = this.sunMap.depthTexture; this.U.uKeyDepth.value = this.keyMap.texture; this.U.uKeyTest.value = this.keyMap.depthTexture; this.U.uTaps.value = q.taps; this.sunDirty = true; this.built = level;
     }
+  }
+
+  target(a, b, o = {}) { return new T.WebGLRenderTarget(max(1, round(a)), max(1, round(b)), { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...o }); }
+  release(s) { for (const t of [s.main, s.lens, s.glass, ...s.glow]) t?.dispose(); }
+  /** The room is drawn in two sizes: smaller while something moves, if the chip needs that, and in full as soon as it stands still. k: share of the canvas. */
+  use(k) {
+    const W = max(2, round(this.CW * k)), H = max(2, round(this.CH * k)), key = `${W}x${H}`, q = this.Q, rt = this.target; if (this.W === W && this.H === H) return false;
+    let s = this.sets.get(key); if (s) this.sets.delete(key); // the latest one stands last
+    else { s = { main: rt(W, H, { samples: k < 0.8 ? 4 : q.samples, depthBuffer: true }), lens: rt(W / 2, H / 2), glow: [], glass: q.glass ? rt(W * q.glass, H * q.glass, { depthBuffer: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }) : null }; for (let i = 0, a = W / 2, b = H / 2; i < q.bloom; i++, a /= 2, b /= 2) s.glow.push(rt(a, b)); }
+    this.sets.set(key, s); while (this.sets.size > 3) { const [old, t] = this.sets.entries().next().value; this.sets.delete(old); this.release(t); }
+    this.lines?.dispose(); Object.assign(this, { W, H, share: k, fine: k * this.dpr, main: s.main, lens: s.lens, glow: s.glow, glass: s.glass, lines: null, dirty: true }); // the layer for the pen comes when it is first needed
+    this.U.uRes.value.set(W, H); this.P.final.uniforms.uCrisp.value = max(0, min(0.3, (1 / k - 1) * 0.35)); return true;
+  }
+  /** Hears how long every frame took while something moved: the picture gets smaller when the chip cannot follow, and larger again when it can. */
+  pace(ms) {
+    const p = (this.paced ??= { n: 0, sum: 0, good: 0, top: 1 }), s = this.scale || 1; p.sum += ms; if (++p.n < 12) return; const mean = p.sum / p.n; p.n = p.sum = 0;
+    if (mean > 26 && s > 0.5) { p.top = s; p.good = 0; this.scale = max(0.5, s * 0.75); this.resize(...this.css, this.level); }
+    else if (mean < 13 && s < 1) { if (++p.good > (s / 0.75 >= p.top - 0.01 ? 7 : 2)) { p.good = 0; this.scale = min(1, s / 0.75); this.resize(...this.css, this.level); } } else p.good = 0;
   }
 
   /* ---- shadows ---- */
@@ -254,16 +273,16 @@ export class Engine {
     c.blitFramebuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, c.COLOR_BUFFER_BIT | c.DEPTH_BUFFER_BIT, c.NEAREST); gl.state.bindFramebuffer(c.READ_FRAMEBUFFER, null); gl.setRenderTarget(null);
   }
   drawLines() {
-    const { gl } = this; if (!this.lines) { this.lines = new T.WebGLRenderTarget(this.W, this.H, { type: T.HalfFloatType, samples: this.level ? this.Q.samples : 0, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); this.targets.push(this.lines); }
+    const { gl } = this; if (!this.lines) { this.lines = new T.WebGLRenderTarget(this.W, this.H, { type: T.HalfFloatType, samples: this.level ? this.Q.samples : 0, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); }
     const swap = []; for (const o of this.all()) if (o.visible) { swap.push([o, o.material]); if (/sheer|glow/.test(o.userData.mat)) o.visible = false; else o.material = o.userData.ink; }
     this.back.visible = false; gl.setRenderTarget(this.lines); gl.setClearColor(0, 0); gl.clear(true, true, false); gl.render(this.scene, this.cam); for (const [o, m] of swap) { o.material = m; o.visible = true; } this.back.visible = true;
   }
   sun(az, el, power, color) {
-    const d = this.U.uSunDir.value.set(-sin(az) * cos(el), cos(az) * cos(el), -sin(el)), key = `${az.toFixed(4)} ${el.toFixed(4)}`; this.U.uSunCol.value.set(...color).multiplyScalar(power);
+    const d = this.U.uSunDir.value.set(-sin(az) * cos(el), cos(az) * cos(el), -sin(el)), [west, east] = this.suite?.span || [0, 23.4], key = `${az.toFixed(4)} ${el.toFixed(4)} ${west} ${east}`; this.U.uSunCol.value.set(...color).multiplyScalar(power);
     if (power <= 0) return; const all = this.sunDirty || this.sunKey !== key; if (!all && !this.turned.size) return; this.sunKey = key; this.sunDirty = false;
-    const box = []; for (const x of [0, 23.4]) for (const y of [-0.6, 7]) for (const z of [0, 4.3]) box.push(new V3(x, y, z));
+    const box = []; for (const x of [west, east]) for (const y of [-0.6, 7]) for (const z of [0, 4.3]) box.push(new V3(x, y, z));
     // the shadow of the house is drawn once; a piece that turns is drawn over a copy of it
-    const eye = this.lightCamera(d, box, this.sunMap, "sun", this.U.uSunK.value), casts = (o) => { const t = o.userData; return t.group !== "floor" && !/sheer|glow/.test(t.mat) && !(t.mat === "L1332" || t.mat === "L1313"); }, fresh = [...this.turned].some((id) => !this.apart.has(id));
+    const eye = this.lightCamera(d, box, this.sunMap, "sun", this.U.uSunK.value), casts = (o) => { const t = o.userData; return (!this.suite || this.suite.sunny(t)) && t.group !== "floor" && !/sheer|glow/.test(t.mat) && !(t.mat === "L1332" || t.mat === "L1313"); }, fresh = [...this.turned].some((id) => !this.apart.has(id));
     if (all || fresh) { this.apart = new Set(all ? [] : this.turned); this.drawDepth(this.baseMap, eye, (o) => casts(o) && !this.apart.has(o.userData.id)); }
     this.copyMap(this.baseMap, this.sunMap); if (this.apart.size) this.drawDepth(this.sunMap, eye, (o) => casts(o) && this.apart.has(o.userData.id), true); this.turned.clear();
   }
@@ -271,24 +290,28 @@ export class Engine {
   /* ---- one picture ---- */
   draw(v) {
     if (this.lost || !this.main) return; const { gl, U, cam, P, Q } = this, still = !v.moved && !this.dirty; if (still && this.rested >= Q.rest) return false;
-    this.rested = still ? this.rested + 1 : 0; this.dirty = false; this.frames++; U.uSeed.value = still ? this.rested % 64 : this.frames % 8; U.uTime.value = v.time || 0; gl.info.reset();
+    this.rested = still ? this.rested + 1 : 0; if (still && this.rested === 2 && this.calm > this.share * 1.02) { this.use(this.calm); this.rested = 1; } else if (!still && this.share !== this.fast) this.use(this.fast); this.dirty = false; this.frames++; U.uSeed.value = still ? this.rested % 64 : this.frames % 8; U.uTime.value = v.time || 0; gl.info.reset();
     // camera, with the eye point moved off centre so that the piece can stand beside the text
-    const asp = this.CW / this.CH, th = Math.tan((v.fov * rad) / 2), n = (cam.near = v.near || 0.06), j = still ? [halton(this.rested, 2) - 0.5, halton(this.rested, 3) - 0.5] : [0, 0], sx = (v.shift?.[0] || 0) - (j[0] * 2) / this.W, sy = (v.shift?.[1] || 0) - (j[1] * 2) / this.H, t = n * th, r = t * asp;
+    const asp = this.CW / this.CH, th = Math.tan((v.fov * rad) / 2), n = (cam.near = v.near || 0.06), j = still ? [halton(this.rested, 2) - 0.5, halton(this.rested, 3) - 0.5] : [0, 0], t = n * th, r = t * asp, m = cam.matrixWorld; let sx = (v.shift?.[0] || 0) - (j[0] * 2) / this.W, sy = (v.shift?.[1] || 0) - (j[1] * 2) / this.H;
+    m.lookAt(v.pos, v.look, cam.up).setPosition(v.pos); // at rest the lens is opened: every picture is taken from another point of it, and what lies out of focus grows soft
+    if (still && v.lens) { const q = (this.rested * 0.7548776662) % 1, a = this.rested * 2.3999632, R = 0.5 * v.lens * Math.sqrt(q), x = R * cos(a), y = R * sin(a), e = m.elements; v = { ...v, pos: v.pos.clone().add(new V3(e[0] * x + e[4] * y, e[1] * x + e[5] * y, e[2] * x + e[6] * y)) }; m.setPosition(v.pos); sx += x / (v.focus * th * asp); sy += y / (v.focus * th); }
     cam.far = v.far || 90; U.uGround.value = v.ground || 0; U.uBig.value = v.big || 1; U.uKeyK.value.w = 0.012 * (v.big || 1);
     cam.projectionMatrix.makePerspective(-r * (1 + sx), r * (1 - sx), t * (1 - sy), -t * (1 + sy), n, cam.far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    const m = cam.matrixWorld; m.lookAt(v.pos, v.look, cam.up).setPosition(v.pos); cam.matrixWorldInverse.copy(m).invert(); U.uUnproject.value.multiplyMatrices(m, cam.projectionMatrixInverse); U.uPixel.value = (2 * th) / this.H;
+    cam.matrixWorldInverse.copy(m).invert(); U.uUnproject.value.multiplyMatrices(m, cam.projectionMatrixInverse); U.uPixel.value = (2 * th) / this.H;
     // light
     U.uDay.value = v.day; U.uEve.value = v.eve * 1.75; /* the film is exposed longer in the evening */ this.sun(v.sun?.az ?? SUN.az, v.sun?.el ?? SUN.el, SUN.power * (v.sun?.k ?? v.day), v.sun?.color ?? SUN.color);
     U.uIvory.value = v.ivory || 0; U.uPage.value = v.page ?? 1; U.uInk.value = v.ink || 0; U.uRim.value = v.rim ?? 2.2; U.uDim.value = v.dim ?? 1; for (let i = 0; i < 2; i++) { const w = v.waves?.[i]; U.uWaveK.value[i].set(w?.width ?? 0.3, w ? 1 : 0, w?.side ?? 1); if (w) U.uWave.value[i].set(w.at.x, w.at.y, w.at.z, w.r); }
-    this.studio(v); const room = !(v.ivory >= 1 && (v.ink || 0) < 0.004 && v.gone); this.room = room; this.parting = !!v.waves?.[0]; { const p = v.pos, c = U.uCut.value; U.uNear.value = this.parting ? min(1.3, max(0, v.waves[0].r)) : 0; if (!this.parting || this.free) c.set(0, 0, 0, -1); else if (p.z > 3.62) c.set(0, 0, 1, -3.55); else if (p.x < ROOM.lo[0] + 0.06) c.set(-1, 0, 0, ROOM.lo[0] + 0.1); else if (p.x > ROOM.hi[0] - 0.06) c.set(1, 0, 0, 0.1 - ROOM.hi[0]); else if (p.y < 0.42) c.set(0, -1, 0, 0.5); else if (p.y > ROOM.hi[1] - 0.06) c.set(0, 1, 0, 0.1 - ROOM.hi[1]); else c.set(0, 0, 0, -1); this.over = !this.free && this.parting && p.z > 3.62 && v.waves[0].r > 3.6; if (this.over) U.uBound.value.set(ROOM.lo[0] - 0.04, ROOM.hi[0] + 0.04, ROOM.lo[1] - 0.04, ROOM.hi[1] + 0.04); else U.uBound.value.set(-1e3, 1e3, -1e3, 1e3); }
+    this.studio(v); this.suite?.see(v); const room = !(v.ivory >= 1 && (v.ink || 0) < 0.004 && v.gone); this.room = room; this.parting = !!v.waves?.[0]; { const p = v.pos, c = U.uCut.value, R = this.here; U.uNear.value = this.parting ? min(1.3, max(0, v.waves[0].r)) : 0; if (!this.parting || this.free) c.set(0, 0, 0, -1); else if (p.z > 3.62) c.set(0, 0, 1, -3.55); else if (p.x < R.lo[0] + 0.06) c.set(-1, 0, 0, R.lo[0] + 0.1); else if (p.x > R.hi[0] - 0.06) c.set(1, 0, 0, 0.1 - R.hi[0]); else if (p.y < 0.42) c.set(0, -1, 0, 0.5); else if (p.y > R.hi[1] - 0.06) c.set(0, 1, 0, 0.1 - R.hi[1]); else c.set(0, 0, 0, -1); this.over = !this.free && this.parting && p.z > 3.62 && v.waves[0].r > 3.6; if (this.over) U.uBound.value.set(R.lo[0] - 0.04, R.hi[0] + 0.04, R.lo[1] - 0.04, R.hi[1] + 0.04); else U.uBound.value.set(-1e3, 1e3, -1e3, 1e3); }
     this.rooms(room); this.back.renderOrder = room ? 8 : -5;
-    for (const [id, p] of this.pieces) { p.group.visible = v.shown ? v.shown(id) : true; }
+    for (const [id, p] of this.pieces) { p.group.visible = (v.shown ? v.shown(id) : true) && (!this.suite || this.suite.sight.has(p.room || "living")); }
     // what the floor mirrors
     const glossy = this.glass && (v.gloss ?? 1) > 0; U.uGlossy.value = 0; U.uGlass.value = this.clear; // never read a picture while drawing into it
     if (glossy) { const M = new T.Matrix4().makeScale(1, 1, -1).setPosition(0, 0, 2 * U.uGround.value), keep = cam.matrixWorldInverse.clone(), pos = v.pos.clone(); cam.matrixWorldInverse.multiply(M); m.setPosition(pos.x, pos.y, 2 * U.uGround.value - pos.z); U.uFlip.value = 1;
       const back = U.uUnproject.value.clone(); U.uUnproject.value.premultiply(M); const res = U.uRes.value.clone(); U.uRes.value.set(this.glass.width, this.glass.height); this.back.visible = room; this.rooms(room); const cut = []; for (const o of this.all()) if (o.visible && (o.userData.group === "floor" || o.userData.group === "rug" || o.userData.body === "piece-L1295")) { o.visible = false; cut.push(o); }
       gl.setRenderTarget(this.glass); gl.setClearColor(0, 0); gl.clear(true, true, false); gl.render(this.scene, cam); for (const o of cut) o.visible = true; this.back.visible = true; cam.matrixWorldInverse.copy(keep); m.setPosition(pos); this.rooms(room); U.uFlip.value = 0; U.uUnproject.value.copy(back); U.uRes.value.copy(res); U.uGlass.value = this.glass.texture; U.uGlossy.value = v.gloss ?? 1; }
     gl.setRenderTarget(this.main); gl.setClearColor(0, 1); gl.clear(true, true, false); gl.render(this.scene, cam);
+    // Map relief shares the house depth buffer and film grade, never the product lighting passes.
+    if (v.surroundings) gl.render(v.surroundings, cam);
     // glow
     const A = this.main.texture, pen = (v.ink || 0) > 0.004 && room; if (pen) this.drawLines(); P.bright.uniforms.uA.value = A; P.bright.uniforms.uPx.value.set(1 / this.W, 1 / this.H); P.bright.uniforms.uK.value.set(max(...this.paper) * 1.25 + 0.2, 0); this.pass(P.bright, this.glow[0]);
     for (let i = 1; i < this.glow.length; i++) { P.down.uniforms.uA.value = this.glow[i - 1].texture; P.down.uniforms.uPx.value.set(1 / this.glow[i - 1].width, 1 / this.glow[i - 1].height); this.pass(P.down, this.glow[i]); }
@@ -307,7 +330,7 @@ export class Engine {
     for (const [g, d] of Object.entries(DOORS)) { if (d.side * (x0 - d.x) > -0.2) continue; let l = true, r = true, b = true, t = true, back = true;
       for (const y of [0.6, 2.9]) for (const z of [0, 4]) { const X = e[0] * d.x + e[4] * y + e[8] * z + e[12], Y = e[1] * d.x + e[5] * y + e[9] * z + e[13], W = e[3] * d.x + e[7] * y + e[11] * z + e[15]; l &&= X < -W; r &&= X > W; b &&= Y < -W; t &&= Y > W; back &&= W < 0.05; }
       hidden[g] = l || r || b || t || back; }
-    for (const o of this.statics) o.visible = on && !o.userData.only && !hidden[o.userData.group] && !(o.userData.group in DOORS && gone(o.userData.group));
+    for (const o of this.statics) o.visible = on && !o.userData.only && !hidden[o.userData.group] && !(o.userData.group in DOORS && gone(o.userData.group)) && (!this.suite || this.suite.shows(o.userData));
   }
   pass(m, target) { this.quad.material = m; this.gl.setRenderTarget(target); this.gl.render(this.quadScene, this.quadCam); }
 
@@ -316,18 +339,18 @@ export class Engine {
     const U = this.U, s = v.stage, info = this.info.studio, h = s?.heading ?? 0, H = [cos(h), sin(h)]; U.uStageDir.value.set(H[0], H[1], 1, s?.arch ?? 0); if (s?.shape) U.uArch.value.set(...s.shape);
     const k = info.key, dir = new V3(k[1][1], k[2][1], k[3][1]).normalize(), W = (x, y, z) => new V3(x * H[1] + y * H[0], -x * H[0] + y * H[1], z), kd = W(dir.x, dir.y, dir.z).negate(); U.uKeyDir.value.copy(kd);
     let main = null; for (const [id, p] of this.pieces) {
-      const inn = v.lit?.[id] || 0; p.U.uIn.value = inn; if (v.come) { const c = v.come[id]; if (c) p.U.uCome.value.set(c.how, c.t, c.size ?? hypot(...p.hi.map((x, i) => x - p.lo[i])) / 2, c.down ? 1 : 0); else p.U.uCome.value.y = 1; } p.U.uHold.value = v.hold?.[id] || 0; p.U.uBulb.value = max(v.eve, inn * (v.bulbs?.[id] ?? (s?.bulb || 0))); p.U.uGlow.value = v.glowing?.[id] || 0; p.U.uWarm.value = v.warm?.[id] || 0; if (inn > 0 && (v.main ? id === v.main : !main || inn > (v.lit[main.id] || 0))) main = p;
-      if (inn > 0) { const c = cos(p.turn), q = sin(p.turn), e = p.U.uRigObj.value.elements, lift = (s?.lift ?? 1) * 0.72; for (let ch = 0; ch < 3; ch++) { const w = W(info.rest[1][ch], info.rest[2][ch], info.rest[3][ch]); e[ch] = info.rest[0][ch] * lift; e[4 + ch] = (w.x * c + w.y * q) * lift; e[8 + ch] = (-w.x * q + w.y * c) * lift; e[12 + ch] = w.z * lift; } }
+      const inn = v.lit?.[id] || 0; p.U.uIn.value = inn; if (v.come) { const c = v.come[id]; if (c) p.U.uCome.value.set(c.how, c.t, c.size ?? hypot(...p.hi.map((x, i) => x - p.lo[i])) / 2, c.down ? 1 : 0); else p.U.uCome.value.y = 1; } p.U.uHold.value = v.hold?.[id] || 0; p.U.uBurn.value = p.lamp ? p.lamp.burn(v.eve) : U.uEve.value; p.U.uBulb.value = max(v.eve, inn * (v.bulbs?.[id] ?? (s?.bulb || 0))); p.U.uGlow.value = v.glowing?.[id] || 0; p.U.uWarm.value = v.warm?.[id] || 0; if (inn > 0 && (v.main ? id === v.main : !main || inn > (v.lit[main.id] || 0))) main = p;
+      if (inn > 0) { const c = cos(p.turn), q = sin(p.turn), e = p.U.uRigObj.value.elements, L = (s?.lift ?? 1) * 0.72; for (let ch = 0; ch < 3; ch++) { const lift = L * (s?.cool?.[ch] ?? 1), w = W(info.rest[1][ch], info.rest[2][ch], info.rest[3][ch]); e[ch] = info.rest[0][ch] * lift; e[4 + ch] = (w.x * c + w.y * q) * lift; e[8 + ch] = (-w.x * q + w.y * c) * lift; e[12 + ch] = w.z * lift; } }
     }
-    const on = main ? v.lit[main.id] : 0, kc = (s?.key ?? 1) * on; U.uKeyCol.value.set(...info.key[0]).multiplyScalar(kc * (s?.power ?? 3.5)); U.uHero.value.w = 0;
-    U.uLamp.value.w = 0; if (main && s?.bulb) U.uLamp.value.set(main.pos.x, main.pos.y, main.pos.z + main.hi[2] - 0.075, s.bulb * (s.pool ?? 1) * v.lit[main.id] * (v.hold?.[main.id] ?? 1));
+    const on = main ? v.lit[main.id] : 0, kc = (s?.key ?? 1) * on; U.uKeyCol.value.set(...info.key[0]).multiplyScalar(kc * (s?.power ?? 3.5)); if (s?.warm) U.uKeyCol.value.multiply(new V3(...s.warm)); U.uHero.value.w = 0;
+    U.uLamp.value.w = 0; if (main && s?.bulb) U.uLamp.value.set(main.pos.x, main.pos.y, main.pos.z + (main.hi[2] - 0.075) * (main.scale || 1), s.bulb * (s.pool ?? 1) * v.lit[main.id] * (v.hold?.[main.id] ?? 1));
     if (!main) { U.uUnderK.value.w = 0; U.uHang.value.w = 0; U.uStage.value.w = 0; return; }
-    { const lo = main.lo, hi = main.hi, c = new V3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2).applyMatrix4(main.group.matrixWorld); U.uHero.value.set(c.x, c.y, c.z, hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2); U.uHang.value.set((hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2, max(0.01, main.hang ? hi[1] : 0), main.hang ? 1 : 0); }
-    U.uStage.value.set(main.pos.x, main.pos.y, main.pos.z, on * (v.hold?.[main.id] ?? 1)); U.uUnder.value = main.under || this.white; U.uUnderK.value.set(main.floor || 1, cos(main.turn), sin(main.turn), main.under && !main.hang ? (v.hold?.[main.id] ?? 1) : 0);
+    const big = main.scale || 1; { const lo = main.lo, hi = main.hi, c = new V3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2).applyMatrix4(main.group.matrixWorld); U.uHero.value.set(c.x, c.y, c.z, (big * hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])) / 2); U.uHang.value.set((big * (hi[0] - lo[0])) / 2, (big * (hi[2] - lo[2])) / 2, max(0.01, main.hang ? hi[1] * big : 0), main.hang ? 1 : 0); }
+    U.uStage.value.set(main.pos.x, main.pos.y, main.pos.z, on * (v.hold?.[main.id] ?? 1)); U.uUnder.value = main.under || this.white; U.uUnderK.value.set((main.floor || 1) * big, cos(main.turn), sin(main.turn), main.under && !main.hang ? (v.hold?.[main.id] ?? 1) : 0);
     if (kc > 0) { const box = [], cast = (v.cast || [main.id]).map((i) => this.pieces.get(i)).filter(Boolean), ids = new Set(cast.map((q) => q.id));
       // nothing that throws a shadow has moved and the lamp stands where it stood: the shadow of the last picture still holds
-      if (v.cast) { const sig = [kd.x, kd.y, kd.z].map((x) => x.toFixed(3)).join() + cast.map((q) => `|${q.id} ${q.pos.x.toFixed(3)} ${q.pos.y.toFixed(3)} ${q.pos.z.toFixed(3)} ${q.turn.toFixed(3)} ${q.U.uCome.value.y.toFixed(2)} ${q.U.uAway.value}`).join(""); if (sig === this.keySig && this.keyOf === this.keyMap) return; this.keySig = sig; this.keyOf = this.keyMap; } else this.keySig = null;
-      for (const q of cast) { if (q.still) { for (const x of [q.lo[0], q.hi[0]]) for (const y of [q.lo[1], q.hi[1]]) for (const z of [q.lo[2], q.hi[2]]) box.push(new V3(q.pos.x + x, q.pos.y + y, q.pos.z + z)); continue; } const r = hypot(max(-q.lo[0], q.hi[0]), max(-q.lo[1], q.hi[1])) + 0.05, z0 = q.pos.z + min(0, q.lo[2]), z1 = q.pos.z + q.hi[2]; for (const x of [-r, r]) for (const y of [-r, r]) for (const z of [z0, z1]) box.push(new V3(q.pos.x + x, q.pos.y + y, z)); }
+      if (v.cast) { const sig = [kd.x, kd.y, kd.z].map((x) => x.toFixed(3)).join() + cast.map((q) => `|${q.id} ${q.pos.x.toFixed(3)} ${q.pos.y.toFixed(3)} ${q.pos.z.toFixed(3)} ${q.turn.toFixed(3)} ${q.scale || 1} ${q.U.uCome.value.y.toFixed(2)} ${q.U.uAway.value}`).join(""); if (sig === this.keySig && this.keyOf === this.keyMap) return; this.keySig = sig; this.keyOf = this.keyMap; } else this.keySig = null;
+      for (const q of cast) { if (q.still) { for (const x of [q.lo[0], q.hi[0]]) for (const y of [q.lo[1], q.hi[1]]) for (const z of [q.lo[2], q.hi[2]]) box.push(new V3(q.pos.x + x, q.pos.y + y, q.pos.z + z)); continue; } const k = q.scale || 1, r = k * hypot(max(-q.lo[0], q.hi[0]), max(-q.lo[1], q.hi[1])) + 0.05, z0 = q.pos.z + k * min(0, q.lo[2]), z1 = q.pos.z + k * q.hi[2]; for (const x of [-r, r]) for (const y of [-r, r]) for (const z of [z0, z1]) box.push(new V3(q.pos.x + x, q.pos.y + y, z)); }
       const kmap = this.lightCamera(kd, box, this.keyMap, "key", U.uKeyK.value, 0.4); this.drawDepth(this.keyMap, kmap, (o) => ids.has(o.userData.id) && !/glow/.test(o.userData.mat)); }
   }
 }

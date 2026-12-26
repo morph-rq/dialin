@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>addEventListener("error",e=>{const s=e.target;if(!(s&&(s.tagName==="SCRIPT"&&s.src||s.tagName==="LINK"&&s.rel==="stylesheet"&&!/fonts/.test(s.href))))return;try{const[t,n]=JSON.parse(sessionStorage.getItem("dialin-lost")||"[0,0]"),y=Date.now()-t<6e4;if(y&&n>3)return;sessionStorage.setItem("dialin-lost",JSON.stringify([y?t:Date.now(),y?n+1:1]))}catch{return}clearTimeout(window.lost_);window.lost_=setTimeout(()=>location.reload(),350)},true)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dialin, гостиная</title>
 <meta name="description" content="Гостиная Dialin: выберите вещь в комнате, рассмотрите её со всех сторон и отложите на 48 часов.">
@@ -17,6 +17,7 @@ if (!new URLSearchParams(location.search).has("flat") && !new URLSearchParams(lo
   document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "w/scene.json", as: "fetch", crossOrigin: "anonymous" }));
 }
 </script>
+<link rel="stylesheet" href="../building/passport.css">
 <link rel="stylesheet" href="residence.css">
 <script>window.arriving="PageRevealEvent"in window?new Promise(k=>{setTimeout(k,1500);addEventListener("pagereveal",e=>{e.viewTransition?e.viewTransition.finished.then(k,k):k()},{once:true})}):0;window.again=e=>{if(!navigator.serviceWorker?.controller||!(e&&(e.lost||/import|module|fetch|load failed|network/i.test(e.message||""))))return false;try{const t=+sessionStorage.getItem("dialin-again")||0;if(Date.now()-t<6e4)return false;sessionStorage.setItem("dialin-again",Date.now())}catch{return false}location.reload();return true}</script>
 <link rel="preload" as="image" fetchpriority="high" href="../demo/arch.webp" media="(max-width:760px)"><link rel="preload" as="image" fetchpriority="high" href="../demo/arch-wide.webp" media="not all and (max-width:760px)">
@@ -35,9 +36,9 @@ if (!new URLSearchParams(location.search).has("flat") && !new URLSearchParams(lo
     <a href="./index.html" aria-current="page" data-ru="Гостиная" data-en="Living room">Гостиная</a>
     <a href="../atelier/index.html" data-ru="Ателье" data-en="Atelier">Ателье</a>
     <a href="../robes/index.html" data-ru="Халаты" data-en="Robes">Халаты</a>
+    <a href="../scale.html" data-ru="Ковры" data-en="Carpets">Ковры</a>
   </nav>
-  <a class="home" href="../index.html" data-ru="Дом" data-en="House">Дом</a>
-  <button id="rooms" hidden style="display:none" aria-haspopup="dialog" data-ru="Комнаты" data-en="Rooms">Комнаты</button>
+  <button id="rooms" aria-haspopup="dialog" data-ru="Комнаты" data-en="Rooms">Комнаты</button>
   <div class="tools">
     <span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span>
     <button id="picks"><span data-ru="Подборка" data-en="Selection">Подборка</span> <b data-count></b></button>
@@ -68,6 +69,7 @@ if (!new URLSearchParams(location.search).has("flat") && !new URLSearchParams(lo
 
   <section class="object" id="object" aria-label="Вещь" hidden></section>
   <svg class="lines" id="lines" aria-hidden="true"></svg>
+  <svg class="ruler" id="ruler" aria-hidden="true"></svg>
 </main>
 
 <dialog id="side" closedby="any"></dialog>

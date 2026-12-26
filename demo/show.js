@@ -49,12 +49,12 @@ const LIVING = [
   async () => { if (body.dataset.scene === "object") await tap(".back"); await until(inRoom); await tap(() => $("#places button")); await until(inRoom, 3000); },
   async () => { if (await tap(mark("F3-006"))) { await until(onPiece); await wait(500); } },
   async () => { await turn(-250, 2300); await wait(300); },
-  async () => { if (await tap('[data-tab="size"]')) await wait(2500); },
+  async () => { await wait(1500); if (await tap(".pass.photos")) { await wait(2600); if (await tap(".print .x")) await wait(900); } }, // the size lines are there by themselves
   async () => { if (await tap(() => $$(".near button").find((b) => /Nix/.test(b.textContent)))) { await until(onPiece); await wait(700); } },
   async () => { if (await tap('[data-tab="finish"]')) { await wait(300); await tap("#tab .parts button:nth-child(2)", 1500); } },
   async () => { await tap(".back"); await until(inRoom); await wait(500); },
   async () => { await tap("#places button:nth-child(2)"); await until(inRoom, 3500); await wait(700); },
-  async () => { await until(() => !$("#time")?.disabled, 5000); if (await tap(evening(true))) await wait(2600); }, // on a slow line the evening arrives a little later
+  async () => { await until(() => !$("#time")?.disabled, 5000); if (await tap(evening(true))) { await wait(2600); if (await tap(".touch.light.in", 1300)) await tap(".touch.light.in", 1300); } }, // on a slow line the evening arrives a little later
   async () => { await tap("#places button:nth-child(1)"); await until(inRoom, 3500); if (await tap(mark("F3-010"))) { await until(onPiece); await wait(2400); await tap(".back"); await until(inRoom); } },
   async () => { await tap(evening(false)); await wait(1500); },
 ];

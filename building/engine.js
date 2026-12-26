@@ -4,7 +4,7 @@ export { T, get, unpack, picture };
 const V3 = T.Vector3, { cos, sin, max, min, hypot, tan, PI, abs } = Math, rad = PI / 180;
 
 export class House extends Engine {
-  constructor(canvas, { shared = "../residence/w/", base = "./" } = {}) { super(canvas, shared); this.shared = shared; this.own = base; this.statics = []; this.tiles = {}; this.photos = {}; this.maps = {}; }
+  constructor(canvas, { shared = "../residence/w/", base = "./" } = {}) { super(canvas, shared, true); this.D.HOUSE = 1; this.shared = shared; this.own = base; this.statics = []; this.tiles = {}; this.photos = {}; this.maps = {}; }
 
   /** What every picture needs: the film curve, the studio that shiny things mirror, the threads of cloth. */
   async open() {
@@ -18,6 +18,9 @@ export class House extends Engine {
   piece(id, b) {
     const h = b.head; for (const r of h.runs) { const n = `${id}/${r.m}`; this.info.mats[n] = h.mats[r.m]; r.m = n; }
     this.info.place[id] = { at: [0, 0, 0], turn: 0 }; this.addPiece(id, b); const p = this.pieces.get(id); p.stands = h.stands || "floor"; p.hang = p.stands === "wall"; p.homeAt = p.pos.clone(); p.homeTurn = 0;
+    if (id.startsWith("H-")) {
+      for (const mesh of p.meshes) for (const m of mesh.userData.mats) m.defines.DIALIN = 1;
+    }
     if (p.stands === "wall" || p.stands === "ceiling") this.place(id, new V3(0, 0, p.stands === "wall" ? 1.6 : 1.25 - p.lo[2]));
     return p;
   }
@@ -31,10 +34,11 @@ export class House extends Engine {
     if (under) jobs.push((typeof under === "string" ? picture(under, { mips: false }) : Promise.resolve(under)).then((t) => { p.under = t; }));
     await Promise.all(jobs); this.dirty = true; return p;
   }
-  /** Towards the dark the page turns from ivory to walnut, not to olive: the film would leave too much yellow in it. */
-  draw(v) { const k = max(0, min(1, -Math.log(max(v.page ?? 1, 0.02)) / 3.9)), p = this.paper; if (p) this.U.uPaper.value.set(p[0] * (1 + 0.04 * k), p[1] * (1 - 0.14 * k), p[2] * (1 + 0.02 * k)); return super.draw(v); }
+  /** Towards the dark the page turns from ivory to charcoal, a little cooler than the lamps, so that their light looks warm against it. */
+  night(k) { const p = this.paper, d = max(0, min(1, -Math.log(max(k, 0.02)) / 3.9)); return [p[0] * (1 - 0.06 * d), p[1] * (1 - 0.02 * d), p[2] * (1 + 0.24 * d)]; }
+  draw(v) { if (this.paper) this.U.uPaper.value.set(...this.night(v.page ?? 1)); return super.draw(v); }
   /** The colour of the page on the screen, as the words behind it need it. */
-  pageColour(k) { const keep = this.paper, d = max(0, min(1, -Math.log(max(k, 0.02)) / 3.9)); this.paper = [keep[0] * (1 + 0.04 * d), keep[1] * (1 - 0.14 * d), keep[2] * (1 + 0.02 * d)]; const c = this.page(k); this.paper = keep; return c; }
+  pageColour(k) { const keep = this.paper; this.paper = this.night(k); const c = this.page(k); this.paper = keep; return c; }
   drop(id) { const p = this.pieces.get(id); if (!p) return; this.scene.remove(p.group); const seen = new Set(); for (const o of p.meshes) { o.geometry.dispose(); for (const m of [...o.userData.mats, o.userData.depth, o.userData.ink]) if (m && !seen.has(m)) { seen.add(m); m.dispose(); } } p.under?.dispose?.(); this.pieces.delete(id); this.dirty = true; }
 
   /** One piece in the ivory studio, seen from `turn` and `pitch` degrees; safe: the free part of the window (shares of it). */

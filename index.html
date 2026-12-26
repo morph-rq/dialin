@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>addEventListener("error",e=>{const s=e.target;if(!(s&&(s.tagName==="SCRIPT"&&s.src||s.tagName==="LINK"&&s.rel==="stylesheet"&&!/fonts/.test(s.href))))return;try{const[t,n]=JSON.parse(sessionStorage.getItem("dialin-lost")||"[0,0]"),y=Date.now()-t<6e4;if(y&&n>3)return;sessionStorage.setItem("dialin-lost",JSON.stringify([y?t:Date.now(),y?n+1:1]))}catch{return}clearTimeout(window.lost_);window.lost_=setTimeout(()=>location.reload(),350)},true)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Дом Dialin</title>
 <meta name="description" content="Дом Dialin в Алматы: откройте этаж, выберите вещь и рассмотрите её со всех сторон.">
@@ -10,23 +10,39 @@
 <link rel="preload" href="demo/lib/cyrillic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="demo/lib/fonts.css">
 <link rel="modulepreload" href="building/stage.js"><link rel="modulepreload" href="building/engine.js"><link rel="modulepreload" href="building/stock.js"><link rel="modulepreload" href="residence/engine.js"><link rel="modulepreload" href="residence/shaders.js">
 <link rel="stylesheet" href="building/building.css">
+<link rel="stylesheet" href="building/gallery.css">
+<link rel="stylesheet" href="building/passport.css">
+<link rel="stylesheet" href="building/visit.css">
+<link rel="stylesheet" href="building/district.css">
+<script>if (/^#(.{2,}|[34])$/.test(location.hash)) document.documentElement.dataset.deep = ""; // whoever comes for a floor or a piece need not see the picture of the whole house first</script>
 <link rel="preload" as="image" fetchpriority="high" href="building/p/first-tall.webp" media="(max-width:760px)"><link rel="preload" as="image" fetchpriority="high" href="building/p/first.webp" media="not all and (max-width:760px)"><link rel="preload" as="fetch" crossorigin href="building/p/H-BASE.bin"><link rel="preload" as="fetch" crossorigin href="building/p/H-F3.bin"><link rel="preload" as="fetch" crossorigin href="building/p/H-F4.bin"><link rel="preload" as="fetch" crossorigin href="building/p/H-TOP.bin">
 <script>window.arriving="PageRevealEvent"in window?new Promise(k=>{setTimeout(k,1500);addEventListener("pagereveal",e=>{e.viewTransition?e.viewTransition.finished.then(k,k):k()},{once:true})}):0;window.again=e=>{if(!navigator.serviceWorker?.controller||!(e&&(e.lost||/import|module|fetch|load failed|network/i.test(e.message||""))))return false;try{const t=+sessionStorage.getItem("dialin-again")||0;if(Date.now()-t<6e4)return false;sessionStorage.setItem("dialin-again",Date.now())}catch{return false}location.reload();return true}</script>
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="demo/icon-180.png"><link rel="manifest" href="demo/app.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dialin">
 <style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}::view-transition-group(arch){animation-duration:.85s;animation-timing-function:cubic-bezier(.2,.72,.16,1)}::view-transition-old(arch),::view-transition-new(arch){width:100%;height:100%;object-fit:cover;overflow:clip}</style>
 </head>
-<body data-start="155" data-scene="wait">
-<div class="first" aria-hidden="true"></div>
+<body data-start="241" data-scene="wait">
 <canvas id="view" aria-hidden="true"></canvas>
+<svg id="lines" class="ruler" aria-hidden="true"></svg>
 
 <header class="top">
   <a class="logo" href="#" aria-label="Dialin"><img src="logo/wordmark.svg" alt="Dialin" width="541" height="175"></a>
-  <nav class="links" aria-label="Разделы">
+  <div class="visit-links">
+    <button type="button" aria-haspopup="dialog" aria-controls="visit" data-visit="info" aria-label="О салоне" data-ru-label="О салоне" data-en-label="About the showroom">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg>
+      <span data-ru="О салоне" data-en="About">О салоне</span>
+    </button>
+    <button type="button" aria-haspopup="dialog" aria-controls="visit" data-visit="map" aria-label="Салон на карте" data-ru-label="Салон на карте" data-en-label="Showroom map">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      <span data-ru="Карта" data-en="Map">Карта</span>
+    </button>
+  </div>
+  <nav class="links" aria-label="Разделы" data-ru-label="Разделы" data-en-label="Sections">
     <a href="#all" data-ru="Все вещи" data-en="All pieces">Все вещи</a>
     <a href="residence/index.html" data-ru="Гостиная" data-en="Living room">Гостиная</a>
     <a href="atelier/index.html" data-ru="Ателье" data-en="Atelier">Ателье</a>
     <a href="robes/index.html" data-ru="Халаты" data-en="Robes">Халаты</a>
+    <a href="scale.html" data-ru="Ковры" data-en="Carpets">Ковры</a>
   </nav>
   <div class="tools">
     <span class="langs"><button data-lang="ru" lang="ru">Рус</button><button data-lang="en" lang="en">Eng</button></span>
@@ -35,11 +51,25 @@
 </header>
 
 <main>
-  <section class="hall" id="hall">
-    <h1 data-ru="Дом Dialin, этаж за этажом" data-en="The Dialin house, floor by floor">Дом Dialin, этаж за этажом</h1>
-    <p class="lead" data-ru="Айтеке би, 56, Алматы. Откройте этаж и выберите вещь." data-en="Aiteke bi 56, Almaty. Open a floor and choose a piece.">Айтеке би, 56, Алматы. Откройте этаж и выберите вещь.</p>
-  </section>
-  <nav class="lift" id="lift" aria-label="Этажи"></nav>
+  <div class="front">
+    <section class="hall" id="hall">
+      <h1 data-ru="Дом Dialin,&#10;этаж за этажом" data-en="The Dialin house,&#10;floor by floor">Дом Dialin,&#10;этаж за этажом</h1>
+      <p class="lead" data-ru="Айтеке би, 56, Алматы.&#10;Откройте этаж и выберите вещь." data-en="Aiteke bi 56, Almaty.&#10;Open a floor and choose a piece.">Айтеке би, 56, Алматы.&#10;Откройте этаж и выберите вещь.</p>
+    </section>
+    <div class="place" id="place" aria-hidden="true"></div>
+    <div id="district" hidden>
+      <div class="district-labels" aria-hidden="true"></div>
+      <button class="district-pin" type="button" hidden data-ru-label="Приблизить дом Dialin" data-en-label="Zoom to the Dialin house">Dialin</button>
+      <div class="district-controls" role="group" data-ru-label="Управление картой" data-en-label="Map controls">
+        <button type="button" data-zoom="in" data-ru-label="Приблизить" data-en-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button type="button" data-zoom="out" data-ru-label="Отдалить" data-en-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button type="button" data-zoom="home" data-ru-label="Вернуться к дому" data-en-label="Reset house view"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+        <button type="button" data-motion aria-pressed="true" data-ru-label="Движение на улицах" data-en-label="Street animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="M8 5l10 7-10 7Z"/></svg></button>
+      </div>
+      <div class="district-credit"><span data-ru="Условная 3D-модель" data-en="Approximate 3D model">Условная 3D-модель</span> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
+    </div>
+    <nav class="lift" id="lift" aria-label="Этажи" data-ru-label="Этажи" data-en-label="Floors"></nav>
+  </div>
   <div class="marks" id="marks"></div>
   <p class="wait" id="wait" role="status"><span data-ru="Дом открывается" data-en="The house is opening">Дом открывается</span></p>
   <div class="bar" id="bar">
@@ -52,8 +82,45 @@
 </main>
 <div class="tip" id="tip" hidden></div>
 <dialog id="photo" closedby="any"></dialog>
+<dialog id="visit" aria-labelledby="visit-title" closedby="any">
+  <button class="visit-close" type="button" autofocus aria-label="Закрыть" data-ru-label="Закрыть" data-en-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  <section class="visit-info">
+    <div class="visit-city" data-ru="Алматы · Казахстан" data-en="Almaty · Kazakhstan">Алматы · Казахстан</div>
+    <h2 id="visit-title" data-ru="Салон Dialin" data-en="Dialin showroom">Салон Dialin</h2>
+    <p data-ru="В салоне можно рассмотреть мебель и свет, сравнить фактуры тканей и подобрать ковёр для дома." data-en="Explore furniture and lighting, compare fabrics and choose a rug for your home.">В салоне можно рассмотреть мебель и свет, сравнить фактуры тканей и подобрать ковёр для дома.</p>
+    <div class="visit-address">
+      <h3 data-ru="ул. Айтеке би, 56" data-en="56 Aiteke Bi Street">ул. Айтеке би, 56</h3>
+      <p data-ru="У проспекта Назарбаева · метро «Жибек Жолы»" data-en="Near Nazarbayev Avenue · Zhibek Zholy metro">У проспекта Назарбаева · метро «Жибек Жолы»</p>
+    </div>
+    <div class="visit-directions">
+      <a href="https://www.google.com/maps/dir/?api=1&amp;destination=43.258078%2C76.945941" target="_blank" rel="noopener noreferrer"><span data-ru="Построить маршрут" data-en="Get directions">Построить маршрут</span> ↗</a>
+      <a href="https://yandex.kz/maps/org/dialin/1195951606/" target="_blank" rel="noopener noreferrer"><span data-ru="Яндекс Карты" data-en="Yandex Maps">Яндекс Карты</span> ↗</a>
+    </div>
+    <div class="visit-contact">
+      <a href="https://wa.me/77770998477" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+      <a href="tel:+77770998477">+7 777 099 84 77</a>
+    </div>
+    <button class="visit-enter" type="button"><span aria-hidden="true">←</span> <span data-ru="К дому Dialin" data-en="Go to the house">К дому Dialin</span></button>
+  </section>
+  <section class="visit-map" aria-label="Карта квартала" data-ru-label="Карта квартала" data-en-label="Neighborhood map">
+    <div class="visit-surface" tabindex="0" role="group" aria-label="Карта. Поворот стрелками, масштаб плюс и минус" data-ru-label="Карта. Поворот стрелками, масштаб плюс и минус" data-en-label="Map. Rotate with arrow keys and zoom with plus and minus"></div>
+    <div class="visit-labels" aria-hidden="true"></div>
+    <button class="visit-pin" type="button" data-ru-label="К дому Dialin" data-en-label="Go to the Dialin house" aria-label="К дому Dialin">Dialin ↗</button>
+    <div class="visit-caption" data-ru="Схема квартала" data-en="Neighborhood model">Схема квартала</div>
+    <div class="visit-controls">
+      <button type="button" data-map="near" aria-label="Приблизить" data-ru-label="Приблизить" data-en-label="Zoom in">+</button>
+      <button type="button" data-map="far" aria-label="Отдалить" data-ru-label="Отдалить" data-en-label="Zoom out">−</button>
+      <button type="button" data-map="reset" aria-label="Весь квартал" data-ru-label="Весь квартал" data-en-label="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.3 8.3 0 1 1 1.8 7M4 4v6h6"/></svg></button>
+    </div>
+    <div class="visit-credits">
+      <span class="visit-hint" data-ru="Потяните, чтобы повернуть" data-en="Drag to rotate">Потяните, чтобы повернуть</span>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+    </div>
+  </section>
+</dialog>
 <noscript><p class="plain">Для трёхмерного дома нужен JavaScript.</p></noscript>
 <script type="module" src="building/app.js"></script>
+<script type="module" src="building/visit.js"></script>
 <script type="module" src="demo/show.js"></script>
 <script type="module" src="demo/keep.js"></script>
 </body>

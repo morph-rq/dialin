@@ -128,6 +128,28 @@ float wave(vec3 p, out float rim) {
   return real;
 }
 uniform vec4 uCut, uBound; uniform float uNear;
+#ifdef HOUSE
+#define PART (uHold < 1. || uSide != 0.)
+uniform vec4 uOrder; uniform vec2 uOrderK;       // the order in which a body comes and goes: along a line (xyz, w) or outwards from a point (xyz, one over its reach); how soft, which of the two (0: grain by grain)
+uniform vec4 uIsle; uniform float uIsleK;        // what is left of a room round the chosen piece: its middle and radius; how soft its edge is (0: all of the room)
+uniform vec4 uIris; uniform vec3 uIrisK;         // the line inside which one piece takes the place of another: middle and half size on the screen; its shape (2 an oval, more: squarer), width of its edge in points, light on it
+uniform float uSide;                             // over 0: this body is seen inside that line, under 0: outside, 0: the line does not concern it; how large the line is drawn for it
+float remains(vec3 p, vec3 eye, out float rim) {
+  rim = 0.; vPen = 1.; if (!PART) return 1.; if (distance(p, eye) < uNear) discard;
+  float real = 1.;
+  if (uHold < 1.) {
+    if (uOrderK.y < .5) { if (uHold < grain(gl_FragCoord.xy) * .98 + .01) discard; }
+    else { float s = uOrderK.x, n = uOrderK.y < 1.5 ? clamp(dot(p, uOrder.xyz) + uOrder.w, 0., 1.) : clamp(distance(p, uOrder.xyz) * uOrder.w, 0., 1.); n += (noise(p / uBig * 5.) - .5) * s * .5;
+      real = smoothstep(n - s, n + s, uHold * (1. + 2.6 * s) - 1.3 * s); rim = exp(-pow((real - .5) / .2, 2.)); }
+    if (uIsleK > 0.) { vec3 d = p - uIsle.xyz; real *= smoothstep(uIsle.w + uIsleK, uIsle.w - uIsleK, length(d.xy) + abs(d.z) * .45);
+      if (uHero.w > 0. && real < .999) { vec3 v = p - eye, h = uHero.xyz - eye; float hl = length(h), along = dot(v, h / hl); if (along < hl - uHero.w * .4 && p.z > uGround + .02 && length(v - h / hl * along) < (uHero.w * 1.35 * along / hl + .12) && real < .25 + .5 * grain(gl_FragCoord.xy)) discard; } }
+  }
+  if (uSide != 0.) { float k = abs(uSide); vec2 d = max(abs(gl_FragCoord.xy / uRes - uIris.xy) / (uIris.zw * k), 1e-4); float r = min(pow(pow(d.x, uIrisK.x) + pow(d.y, uIrisK.x), 1. / uIrisK.x), 1e3), e = (1. - r) * k * min(uIris.z * uRes.x, uIris.w * uRes.y) / uIrisK.y;
+    real *= smoothstep(-1., 1., e * sign(uSide)); rim = max(rim, exp(-e * e * 1.6) * uIrisK.z); }
+  if (real <= .002 && uInk <= .004) discard; return real;
+}
+#else
+#define PART (uHold < 1.)
 float remains(vec3 p, vec3 eye, out float rim) {
   rim = 0.; vPen = 1.; if (uHold >= 1.) return 1.; if (dot(uCut.xyz, p) + uCut.w > 0. || distance(p, eye) < uNear || p.x < uBound.x || p.x > uBound.y || p.y < uBound.z || p.y > uBound.w) discard; // what the camera passes through on its way, and the wall it has stepped behind
   float real = wave(p, rim);
@@ -139,7 +161,9 @@ float remains(vec3 p, vec3 eye, out float rim) {
     if (real <= .002 && uInk <= .004) discard;
   }
   return real;
-}`;
+}
+#endif
+`;
 
 /** How a piece comes into being. uCome: how (1 its parts fly together, 2 turned on a lathe, 3 it fills like a cushion), how far (0..1), and its own size. */
 const COME = /* glsl */ `
@@ -163,6 +187,9 @@ in vec2 uv; uniform vec4 uUv; centroid out vec2 vUv;
 in vec2 luv; centroid out vec2 vLuv;
 #else
 in vec3 day, eve; centroid out vec3 vDay, vEve;
+  #ifdef LAMPS
+in vec3 lamps; centroid out vec3 vLamps;
+  #endif
 #endif
 #ifdef PIECE
 in vec4 open; centroid out vec4 vOpen; flat out float vUnit;
@@ -174,7 +201,7 @@ in vec3 own; centroid out vec3 vOwn;
 in vec4 tint; centroid out vec4 vTint; uniform int uAway;
 #endif
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uLo, uSpan;
-out vec3 vP, vN, vO, vON;
+centroid out vec3 vP; out vec3 vN, vO, vON; // vP inside the surface also at its very edge: a point beyond the wall would stand in the sun and draw a bright line
 ` + COME + /* glsl */ `
 #ifdef SHEER
 uniform float uTime;
@@ -204,6 +231,9 @@ void main() {
   vLuv = luv;
 #else
   vDay = day; vEve = eve;
+  #ifdef LAMPS
+  vLamps = lamps;
+  #endif
 #endif
 #ifdef PIECE
   vOpen = open;
@@ -233,14 +263,27 @@ uniform vec3 uColor; uniform float uRough, uMetal, uCoat, uSheen, uBias, uSpec;
 uniform float uDay, uEve;                          // how much of each baked light burns now
 uniform vec3 uBoxLo, uBoxHi, uBoxAt; uniform vec2 uRoomLum;
 uniform vec3 uGold; uniform float uFlip, uRim, uDim;
-in vec3 vP, vN, vO, vON;
+centroid in vec3 vP; in vec3 vN, vO, vON;
 #ifdef UV
 centroid in vec2 vUv;
 #endif
 #ifdef LMAP
-centroid in vec2 vLuv; uniform sampler2D uLDay, uLEve;
+centroid in vec2 vLuv; uniform sampler2D uLDay, uLEve, uLLamps;
 #else
 centroid in vec3 vDay, vEve;
+  #ifdef LAMPS
+centroid in vec3 vLamps;
+  #endif
+#endif
+#ifdef LAMPS                                   // up to three lamps that can be switched: where each one is and how far its light has come; its light inside that distance and still outside it
+uniform vec4 uLampAt[3]; uniform vec3 uLampNow[3], uLampWas[3];
+vec3 lampLight(vec3 q, vec3 p) { vec3 c = vec3(0.); for (int i = 0; i < 3; i++) { float w = .5 + uLampAt[i].w * .22; c += q[i] * mix(uLampWas[i], uLampNow[i], smoothstep(w, -w, distance(p, uLampAt[i].xyz) - uLampAt[i].w)); } return c; }
+#endif
+#ifdef PIECE
+uniform float uBurn;                           // how much of its own light a lamp gives just now
+#define BURN uBurn
+#else
+#define BURN uEve
 #endif
 #ifdef PIECE
 centroid in vec4 vOpen; flat in float vUnit; uniform float uIn; uniform mat4 uRigObj; uniform mat3 uStageRot; uniform float uGlow, uBulb, uWarm;
@@ -262,6 +305,17 @@ uniform sampler2D uPhoto;
 #endif
 #ifdef WEAVE
 uniform sampler2D uWeave; uniform float uWeaveSize, uWeaveK, uLinen;
+#endif
+#ifdef CLOTH                                   // a fabric from the stock, tried on: A lies there now, B comes over it
+#ifndef WEAVE
+uniform sampler2D uWeave;
+#endif
+uniform sampler2D uDyeA, uDyeB; uniform vec4 uFabA, uFabB;   // size of the pattern in metres (0: the piece's own cloth), gloss, relief
+uniform vec4 uSpill; uniform float uGlint;                     // where the new cloth begins and how far it has come; its shining edge
+vec3 dyed(sampler2D t, vec4 f, vec2 q, vec2 gx, vec2 gy, out vec2 slope) {
+  vec2 k = 1. / f.xy; q *= k; gx *= k; gy *= k; vec3 c = textureGrad(t, q, gx, gy).rgb; float e = 1.4 / 512., h = lum(c);
+  slope = vec2(h - lum(textureGrad(t, q + vec2(e, 0.), gx, gy).rgb), h - lum(textureGrad(t, q + vec2(0., e), gx, gy).rgb)) * f.w * sign(f.xy); return c;
+}
 #endif
 #ifdef PARQUET
 uniform sampler2D uParquet;
@@ -316,7 +370,7 @@ void main() {
 #ifdef GILT                                    // leaf over carving: warm, uneven, the red ground showing in the hollows, rubbed bright on the heights
   { float a = noise(vO * 38.), b = noise(vO * 150.), c = noise(vO * 8.); alb *= mix(vec3(.80, .73, .60), vec3(1.07, 1.05, 1.02), a * .55 + b * .45); rough = clamp(rough + (b - .5) * .20 + (c - .5) * .12, .07, 1.);
   #ifdef PIECE
-    alb *= mix(vec3(.40, .23, .13), vec3(1.), smoothstep(.10, .62, vOpen.x * 1.25));
+    alb *= mix(mix(vec3(.24, .23, .21), mix(vec3(.40, .23, .13), vec3(.30, .43, .40), smoothstep(.80, .92, uColor.g / max(uColor.r, .01))), smoothstep(.15, .45, 1. - uColor.b / max(uColor.r, .01))), vec3(1.), smoothstep(.10, .62, vOpen.x * 1.25));   // silver goes grey in the depth, gold red-brown, gold rubbed over green paint green
   #endif
   }
 #endif
@@ -344,6 +398,21 @@ void main() {
     N = normalize(N0 + g * uWeaveK); alb *= mix(.80, 1.12, tone); ao = mix(1., .78 + .3 * tone, .6);
   }
 #endif
+#ifdef CLOTH
+  float satin = 0., gleam = 0., tried = 0.;
+  #ifdef UNCUT                                 // this piece has no pattern of its cloth: the fabric is laid on from the nearest side
+  { vec2 q = zz ? vO.xy : xx ? vO.yz : vO.xz, gx = zz ? px.xy : xx ? px.yz : px.xz, gy = zz ? py.xy : xx ? py.yz : py.xz, s0 = vec2(0.), s1 = vec2(0.); vec3 c0 = alb, c1 = alb; q.y = -q.y; gx.y = -gx.y; gy.y = -gy.y;
+  #else
+  { vec2 q = vUv, gx = dFdx(q), gy = dFdy(q), s0 = vec2(0.), s1 = vec2(0.); vec3 c0 = alb, c1 = alb;
+  #endif
+    float far = distance(vP, uSpill.xyz) + (noise(vP * 2.3) - .5) * .55 + (noise(vP * 11.) - .5) * .13, m = smoothstep(uSpill.w - .05, uSpill.w + .05, far), a = step(1e-4, uFabA.x), b = step(1e-4, uFabB.x);   // m: 1 = still the old cloth
+    gleam = uSpill.w > 0. ? exp(-pow((far - uSpill.w) / .035, 2.)) : 0.;
+    if (a > 0. && m > 0.) c0 = dyed(uDyeA, uFabA, q, gx, gy, s0); if (b > 0. && m < 1.) c1 = dyed(uDyeB, uFabB, q, gx, gy, s1);
+    tried = mix(b, a, m); satin = mix(b * uFabB.z, a * uFabA.z, m); vec2 slope = mix(s1, s0, m);
+    vec3 dp1 = dFdx(vP), dp2 = dFdy(vP), p2 = cross(dp2, N0), p1 = cross(N0, dp1), Tu = p2 * gx.x + p1 * gy.x, Tv = p2 * gx.y + p1 * gy.y; float im = inversesqrt(max(max(dot(Tu, Tu), dot(Tv, Tv)), 1e-12)); Tu *= im; Tv *= im;
+    vec3 thread = texture(uWeave, q / .052).rgb; vec2 t = (thread.xy * 2. - 1.) * .26 + slope;
+    alb = mix(c1, c0, m) * mix(1., mix(.82, 1.12, thread.z), .7 * tried); N = normalize(mix(N, normalize(N0 + Tu * t.x + Tv * t.y), tried)); rough = mix(rough, mix(.88, .44, satin), tried); }
+#endif
   float nv = clamp(dot(N, V), 1e-3, 1.);
   vec3 dN = dFdx(N0), eN = dFdy(N0); rough = clamp(sqrt(rough * rough + min(.18, (dot(dN, dN) + dot(eN, eN)) * .35)), .03, 1.);  // tiny round edges glitter less
 
@@ -351,8 +420,14 @@ void main() {
   vec3 L;
 #ifdef LMAP
   L = vec3(0.); if (uDay > 0.) L += litMap(texture(uLDay, vLuv).rgb) * uDay; if (uEve > 0.) L += litMap(texture(uLEve, vLuv).rgb) * uEve;
+  #ifdef LAMPS
+  L += lampLight(litMap(texture(uLLamps, vLuv).rgb), vP);
+  #endif
 #else
   L = lit(vDay) * uDay + lit(vEve) * uEve;
+  #ifdef LAMPS
+  L += lampLight(lit(vLamps), vP);
+  #endif
 #endif
   vec3 room = L; float lr = lum(L);
   float bend = (1. + .55 * dot(N, vec3(0., -.35, .75))) / (1. + .55 * dot(N0, vec3(0., -.35, .75))); room *= bend; // baked light does not know the threads
@@ -377,6 +452,9 @@ void main() {
   float fuzz = uSheen > 0. ? uSheen * pow(1. - nv, 3.2) * .55 : 0.;
   vec3 body_ = alb * (1. - metal) * (1. - fr) * under_, col = body_ * room * ao + spec + fuzz * room * mix(vec3(1.), alb * 2., .5);
 
+#ifdef CLOTH                                    // satin gathers the light of windows and lamps into long soft streaks; every cloth has a pale edge against the light
+  { vec3 white = mix(vec3(1.), alb / max(lum(alb), .02), .45); col += tried * (white * roomMirror(R, mix(.72, .42, satin)) * so * satin * (.05 + .55 * pow(1. - nv, 2.6)) + room * alb * pow(1. - nv, 3.) * .30 * (1. - satin * .5)) + uGold * uGlint * gleam; }
+#endif
 #ifdef PIECE
   // light in the studio: how this spot sees the lamps all round, plus the one large lamp that throws a shadow
   if (uIn > 0.) {
@@ -438,7 +516,7 @@ void main() {
     #endif
       float o = vOpen.x * 1.25; q *= mix(.55, 1.05, smoothstep(.15, .8, o)); q += uColor * vec3(1., .85, .61) * uBulb * .5; c = mix(c, q, uIn); }
   #endif
-    col = c + uColor * vec3(1., .80, .52) * uEve * .10;
+    col = c + uColor * vec3(1., .80, .52) * BURN * .10;
   #ifdef GLASS
     clear_ = clamp(clear_ + max(lum(col) - 1.4, 0.) * .5, 0., 1.);
   #endif
@@ -452,27 +530,56 @@ void main() {
     float h = fract(vUnit * 61.7), g = fract(vUnit * 17.3), y = fract(vO.z * uSpec), on = smoothstep(h * .72, h * .72 + .16, uBulb), fold = .5 + .5 * sin(dot(vO.xy, vec2(1., 1.3)) * uSpec * 88. + sin(vO.z * uSpec * 9.) * .8), drape = smoothstep(.35, .75, fold);
     vec3 glassy = textureLod(uMirStudio, pano(vec3(R.x * uStageDir.y - R.y * uStageDir.x, R.x * uStageDir.x + R.y * uStageDir.y, max(R.z, .02))), 1.2).rgb * (.045 + .5 * pow(1. - nv, 4.)) * vec3(.80, .92, 1.08), warm = mix(vec3(1., .54, .20), vec3(1., .70, .38), g) * (.75 + 1.1 * h);
     col = uColor * mix(.55, 1.25, drape) + glassy + warm * on * mix(.55, 1.1, drape) * (.7 + .5 * nv);
+    #ifdef DIALIN
+      // A cool upper reflection, warm drapery and the silhouettes of the
+      // opposite rooftops move across the glass with the viewer.
+      vec2 direction = R.xy / max(length(R.xy),.001);
+      float az = atan(direction.y,direction.x);
+      float ridge = floor((az+.003*vP.x)*17.);
+      float roof = .055+.21*fract(sin(ridge*45.29)*632.13);
+      float sky = smoothstep(roof-.008,roof+.008,R.z+vP.z*.008);
+      float blind = smoothstep(.22,.79,fold)*smoothstep(.52,.79,g);
+      vec3 reflected = mix(vec3(.015,.018,.018),vec3(.043,.089,.145),sky);
+      reflected += vec3(.19,.128,.071) * blind;
+      col = mix(col + reflected * (.48+.53*h) * (.56+.44*y), col*(.58+.52*g), on);
+    #endif
   }
 #endif
 #ifdef SHADE
-  col = uColor * (room * 1.05 + vec3(1., .80, .52) * uEve * (1.5 + .9 * nv));   // the cloth glows from the bulb inside
+  vec3 pane = uColor;
+  #ifdef TILE
+  pane = alb;                                    // woven or drawn into the glass: the light comes through the pattern
+  #endif
+  col = pane * (room * 1.05 + vec3(1., .74, .44) * BURN * (.62 + .62 * nv));   // the cloth glows from the bulb inside
   #ifdef PIECE
   if (uIn > 0.) { vec4 T = vec4(vOpen.x * 1.25, (vOpen.yzw - .5) * 4.); vec3 S = uRigObj[0].rgb * T.x + uRigObj[1].rgb * T.y + uRigObj[2].rgb * T.z + uRigObj[3].rgb * T.w;
-    col = mix(col, uColor * (S + uKeyCol * .35 * sat(dot(N, -uKeyDir) * .5 + .5)) + uColor * vec3(1., .85, .61) * uBulb * (3.6 + 1.6 * nv), uIn); }
+    vec3 wet = vec3(0.); if (uCoat > 0.) { vec2 c = brdf(.08, nv); wet = textureLod(uMirStudio, pano(vec3(R.x * uStageDir.y - R.y * uStageDir.x, R.x * uStageDir.x + R.y * uStageDir.y, R.z)), level(.08)).rgb * (.04 * c.x + c.y) * uCoat; }   // glass, not cloth
+    col = mix(col, pane * (S + uKeyCol * .35 * sat(dot(N, -uKeyDir) * .5 + .5)) + pane * vec3(1., .85, .61) * uBulb * (3.6 + 1.6 * nv) + wet, uIn); }
   #endif
 #endif
 #ifdef GLOW
-  col = uColor * mix(.9, 14., min(uEve, 1.));
+  col = uColor * mix(.9, 14., min(BURN, 1.));
   #ifdef PIECE
-  col = uColor * mix(.9, 14., min(max(uEve, uBulb * uIn), 1.));
+  { // off: a pearl glass bulb with a soft edge and one highlight; on: light
+    float on_ = min(max(BURN, uBulb * uIn), 1.), hi = pow(sat(dot(reflect(-V, N), -uKeyDir)), 70.);
+    vec3 off_ = uColor * (.50 + .42 * nv + .10 * sat(N.z)) + vec3(.95, .97, 1.) * (hi * 1.3 + .34 * pow(1. - nv, 2.6)); col = mix(off_ * mix(.55, 1., uIn), uColor * 14., on_); }
   #endif
 #endif
+  #ifdef DIALIN
+    #ifdef SHADE
+      // The raised Dialin lettering is bronze by day and backlit at dusk.
+      col = mix(col * vec3(.093,.055,.027), col, smoothstep(.08,.74,uBulb));
+    #elif !defined(WINDOW)
+      float west = smoothstep(-.25,1.,dot(N,normalize(vec3(-.69,-.52,.38))));
+      col *= mix(vec3(.84,.88,.96),vec3(1.12,1.015,.92),west);
+    #endif
+  #endif
   float alpha = 1.;
 #ifdef SHEER
   col = uColor * room * 1.12; alpha = 1. - pow(.34, 1. / max(abs(dot(N0, V)), .28));
 #endif
 
-  if (uHold < 1.) {
+  if (PART) {
     col *= mix(uDim, 1., uHold);
     if (real < .999) {
       vec3 rd = -V; float k = floorKey(cameraPosition, rd);
@@ -484,7 +591,7 @@ void main() {
     col += uGold * rim * uRim;
   }
 #ifdef GLASS
-  alpha = clear_ * (uHold < 1. ? real : 1.); 
+  alpha = clear_ * (PART ? real : 1.); 
 #endif
 #if defined(SHEER) || defined(GLASS)
   oColor = vec4(col, alpha);
@@ -514,8 +621,9 @@ uniform vec3 cameraPosition; uniform sampler2D uViewDay, uViewEve; uniform float
 in vec3 vD; out vec4 oColor;
 float speck_(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 57.); }
 float soft_(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(speck_(i), speck_(i + vec2(1., 0.)), f.x), mix(speck_(i + vec2(0., 1.)), speck_(i + vec2(1.)), f.x), f.y); }
+uniform vec2 uOpenAir;     // x: the room stands behind the others, so whatever is seen of the street is seen through its windows; y: how far east it lies
 bool window_(vec3 rd, out vec3 p) { // does this ray leave the house through a window (or the front door)?
-  bool street = rd.y < 0.; float t = ((street ? 0. : 7.) - cameraPosition.y) / (abs(rd.y) < 1e-4 ? 1e-4 : rd.y); p = cameraPosition + rd * t; float d;
+  bool street = rd.y < 0.; float t = ((street ? 0. : 7.) - cameraPosition.y) / (abs(rd.y) < 1e-4 ? 1e-4 : rd.y); p = cameraPosition + rd * t; float d; if (uOpenAir.x > .5 && street) return true;
   if (street) d = min(min(abs(p.x - 7.9), abs(p.x - 10.9)), min(min(abs(p.x - 13.9), abs(p.x - 17.7)), min(abs(p.x - 21.5), abs(p.x - 3.) - .28))) - .75;
   else d = min(min(abs(p.x - 7.93), abs(p.x - 13.87)), min(abs(p.x - 3.), min(abs(p.x - 17.32), abs(p.x - 21.88)))) - .65;
   return d < 0. && p.z > .2 && p.z < 3.6 && t > 0.;
@@ -531,7 +639,7 @@ void main() {
     c = textureLod(uMirDay, u, 1.).rgb * uDay + textureLod(uMirEve, u, 1.).rgb * uEve;
   } else if (iv < 1.) {
     if (rd.y < 0.) { // the street side: mountains, far away
-      float t = (-26. - cameraPosition.y) / rd.y; vec3 p = cameraPosition + rd * t; vec2 u = vec2(.5 - (p.x - 10.9) / 52., (p.z + 7.5) / 26.);
+      float t = (-26. - cameraPosition.y) / rd.y; vec3 p = cameraPosition + rd * t; vec2 u = vec2(.5 - (p.x - 10.9 - uOpenAir.y) / 52., (p.z + 7.5) / 26.);
       u = clamp(u, 0.002, .998); c = textureLod(uViewDay, u, 1.5).rgb * 2.1 * uDay + textureLod(uViewEve, u, 1.5).rgb * .55 * uEve;
     } else { // the garden side: bright and soft, paler towards the sky
       vec2 q = cameraPosition.xz + rd.xz / max(rd.y, .02) * (27. - cameraPosition.y); // trees twenty metres away, out of focus

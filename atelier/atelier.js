@@ -98,7 +98,7 @@ function broke(e) { console.error(e); fill($("#found"), say("slow")); }
 
 /* ---- words ---- */
 function texts() {
-  document.documentElement.lang = lang; document.title = say("page"); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); fill($("#links"), el("a", { href: "../index.html" }, lang === "en" ? "House" : "Дом"), el("a", { href: "../residence/index.html" }, say("rooms")), el("a", { href: location.pathname, "aria-current": "page" }, say("title")), el("a", { href: "../robes/index.html" }, say("robes"))); $("#grip").setAttribute("aria-label", say("listed", FABRICS.length)); $("#hint").textContent = say("hint"); $("#wall").setAttribute("aria-label", say("head")); count(); sift(); places(); picture();
+  document.documentElement.lang = lang; document.title = say("page"); $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang))); fill($("#links"), el("a", { href: "../index.html" }, lang === "en" ? "House" : "Дом"), el("a", { href: "../residence/index.html" }, say("rooms")), el("a", { href: location.pathname, "aria-current": "page" }, say("title")), el("a", { href: "../robes/index.html" }, say("robes")), el("a", { href: "../scale.html" }, lang === "en" ? "Carpets" : "Ковры")); $("#grip").setAttribute("aria-label", say("listed", FABRICS.length)); $("#hint").textContent = say("hint"); $("#wall").setAttribute("aria-label", say("head")); count(); sift(); places(); picture();
 }
 
 /* ---- the page listens ---- */
